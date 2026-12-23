@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Battle Maze</title>
+    <script>
+      try { if (localStorage.getItem("arcade.lang.v1") === "en") document.documentElement.lang = "en"; } catch (e) { /* bokmål */ }
+    </script>
+    <meta name="description" content="A medieval melee in a stone labyrinth. Find a weapon in the lanes, choose your way in, and win the arena in the middle." />
+    <meta name="theme-color" content="#0b2433" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+    <link rel="stylesheet" href="css/style.css" />
+    <!-- Another repo's files: absent when this folder is served alone, and nothing here needs them. -->
+    <script src="../arcade/exit.js" defer data-handled="optional"></script>
+    <script src="../arcade/update-on-open.js" defer data-handled="optional"></script>
+    <script src="js/touch-guard.js" defer></script>
+  </head>
+  <body>
+    <!-- The opening sting: a curtain over a game that is already booting, never a gate (js/intro.js). -->
+    <script src="js/intro.js" async></script>
+    <canvas id="view" data-i18n-label="view"></canvas>
+    <canvas id="over" aria-hidden="true"></canvas>
+
+    <div id="ui">
+      <section id="menu" class="panel" aria-labelledby="title">
+        <h1 id="title"><svg class="logo" viewBox="-2 -2 65.7 34.8" role="img" aria-label="Battle Maze" xmlns="http://www.w3.org/2000/svg"><defs><g id="bm-word" fill-rule="evenodd"><path transform="translate(0.0 0)" d="M0 0H8L10 2V5L9 6L10 7V10L8 12H0ZM3 2.7V4.7H7V2.7ZM3 7.3V9.3H7V7.3Z"/><path transform="translate(11.1 0)" d="M2.4 0H7.6L10.2 12H7L6.5 9.6H3.7L3.2 12H0ZM4.2 7H6L5.3 3.2H4.9Z"/><path transform="translate(22.4 0)" d="M0 0H9.6V3H6.4V12H3.2V3H0Z"/><path transform="translate(33.1 0)" d="M0 0H9.6V3H6.4V12H3.2V3H0Z"/><path transform="translate(43.8 0)" d="M0 0H3.2V9H8.4V12H0Z"/><path transform="translate(53.3 0)" d="M0 0H8.4V2.9H3.2V4.6H7.6V7.4H3.2V9.1H8.4V12H0Z"/><g transform="translate(0 13.6) scale(1.350)"><path transform="translate(0.0 0)" d="M0 12V0H3.2L6.2 4.8L9.2 0H12.4V12H9.3V5.6L6.2 10.2L3.1 5.6V12Z"/><path transform="translate(13.5 0)" d="M0 12L1.2 0H12V12H9.2V2.8H3.8L2.9 12ZM3.9 10.2L4.2 7.4H6V6.7H4.4L4.7 4.5H8V10.2Z"/><path transform="translate(26.6 0)" d="M0 0H9.6V2.9L4.4 9H9.6V12H0V9.1L5.2 3H0Z"/><path transform="translate(37.3 0)" d="M0 0H8.4V2.9H3.2V4.6H7.6V7.4H3.2V9.1H8.4V12H0Z"/></g></g><linearGradient id="bm-ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f1d9a8"/></linearGradient></defs><use href="#bm-word" x=".9" y="1.5" fill="#06141f" stroke="#06141f" stroke-width="2" stroke-linejoin="round"/><use href="#bm-word" y=".55" fill="#b9761f" stroke="#0b2433" stroke-width="1.3" stroke-linejoin="round"/><use href="#bm-word" fill="url(#bm-ink)"/></svg></h1>
+        <p class="kicker" data-i18n="kicker"></p>
+        <button type="button" id="update" hidden><span class="update-title"></span><span class="update-sub"></span></button>
+        <div class="row"><span class="label" data-i18n="row.size"></span><div class="seg" id="size" role="group" data-i18n-label="row.size"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button></div></div>
+        <div class="row"><span class="label" data-i18n="row.skill"></span><div class="seg" id="skill" role="group" data-i18n-label="row.skill"><button type="button" data-v="easy" data-i18n="easy"></button><button type="button" data-v="normal" data-i18n="normal"></button><button type="button" data-v="hard" data-i18n="hard"></button></div></div>
+        <button type="button" id="play" class="primary" data-i18n="play"></button>
+        <button type="button" id="quit" class="ghost exit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span class="exit-label">Tilbake til arkaden</span></button>
+        <p id="build" hidden></p>
+      </section>
+
+      <div id="corner">
+        <button type="button" id="menu-open" class="icon-button" data-i18n-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <button type="button" id="mute" class="icon-button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path class="icon-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="icon-slash" d="m15.5 9.5 6 5m0-5-6 5"/></svg></button>
+        <button type="button" id="screen-toggle" class="icon-button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-off" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="icon-on" d="M3 9h6V3M21 9h-6V3M3 15h6v6M21 15h-6v6"/></svg></button>
+      </div>
+
+      <aside id="hud" hidden>
+        <div id="scores"><span class="side cyan"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-10-6h5l5 5 5-5h5L0 8Z"/></svg><b id="s0">0</b></span><time id="clock">3:00</time><span class="side coral"><b id="s1">0</b><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8"/></svg></span></div>
+        <div id="me"><div class="bar hp" role="img"><i></i></div><div class="bar gd" role="img"><i></i></div><p id="gear"></p></div>
+      </aside>
+      <p id="toast" aria-live="polite"></p>
+      <div id="call" hidden><p id="call-top"></p><p id="call-big"></p><p id="call-tip"></p></div>
+      <button type="button" id="take" hidden><kbd>E</kbd><span></span></button>
+
+      <div id="touch" hidden>
+        <div id="stick" hidden><i></i></div>
+        <button type="button" id="guard" data-i18n-label="guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 5.5v6c0 4.6 3.1 7.8 7.5 9.5 4.4-1.7 7.5-4.9 7.5-9.5v-6Z"/></svg></button>
+        <button type="button" id="attack" data-i18n-label="attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3 9 14m-3-3 7 7m-5.500-1.500L3.500 20.500M20 3l-1 5-8 8M20 3l-5 1-8 8"/></svg></button>
+      </div>
+
+      <div id="scrim" hidden></div>
+      <section id="panel" class="panel" aria-labelledby="panel-title" tabindex="-1" hidden>
+        <h2 id="panel-title"></h2>
+        <div class="row"><label class="label" for="music" data-i18n="music"></label><div class="slider"><input type="range" id="music" min="0" max="100" step="1"/><output id="music-out" for="music"></output></div></div>
+        <div class="row"><label class="label" for="sfx" data-i18n="sfx"></label><div class="slider"><input type="range" id="sfx" min="0" max="100" step="1"/><output id="sfx-out" for="sfx"></output></div></div>
+        <div class="row"><span class="label" data-i18n="language"></span><div class="seg lang" role="group" data-i18n-label="language"><button type="button" data-lang="nb" lang="nb" aria-pressed="true">
+              <svg class="flag" viewBox="0 0 22 16" aria-hidden="true">
+                <rect width="22" height="16" fill="#ba0c2f"/>
+                <path d="M6 0h4v16H6zM0 6h22v4H0z" fill="#fff"/>
+                <path d="M7 0h2v16H7zM0 7h22v2H0z" fill="#00205b"/>
+              </svg>
+              <span>Norsk</span>
+            </button>
+            <button type="button" data-lang="en" lang="en" aria-pressed="false">
+              <svg class="flag" viewBox="0 0 60 30" aria-hidden="true">
+                <clipPath id="bm-uk-clip"><path d="M0 0v30h60V0z"/></clipPath>
+                <clipPath id="bm-uk-diag"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath>
+                <g clip-path="url(#bm-uk-clip)">
+                  <path d="M0 0v30h60V0z" fill="#012169"/>
+                  <path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/>
+                  <path d="M0 0l60 30m0-30L0 30" clip-path="url(#bm-uk-diag)" stroke="#c8102e" stroke-width="4"/>
+                  <path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/>
+                  <path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/>
+                </g>
+              </svg>
+              <span>English</span>
+            </button></div></div>
+        <button type="button" id="resume" class="primary" data-i18n="resume"></button>
+        <div class="pair" id="match-tools"><button type="button" id="restart" class="ghost" data-i18n="restart"></button><button type="button" id="leave" class="ghost" data-i18n="leave"></button></div>
+        <button type="button" id="panel-back" class="ghost" data-i18n="back"></button>
+        <button type="button" id="panel-quit" class="ghost exit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span class="exit-label">Tilbake til arkaden</span></button>
+      </section>
+
+      <section id="end" class="panel" aria-labelledby="end-title" tabindex="-1" hidden>
+        <p class="kicker" id="end-kicker"></p>
+        <h2 id="end-title"></h2>
+        <p id="end-score"></p>
+        <table id="end-table"><thead></thead><tbody></tbody></table>
+        <div class="pair"><button type="button" id="again" class="primary" data-i18n="again"></button><button type="button" id="end-back" class="ghost" data-i18n="back"></button></div>
+      </section>
+    </div>
+
+    <div id="crash" role="alert" hidden></div>
+    <noscript>Battle Maze trenger JavaScript. / Battle Maze needs JavaScript.</noscript>
+    <script src="https://cdn.jsdelivr.net/npm/babylonjs@8.56.2/babylon.js" integrity="sha384-bJ7uvrJB0MXh1qhQouRHX/NbjOQywkt/ZxeFnrMiiFYG8InDFZlQdzVpAGaMhfwZ" crossorigin="anonymous" data-handled="vendor/babylon.js"></script>
+    <script>
+      window.BABYLON || document.write('<script src="vendor/babylon.js"><\/script>');
+    </script>
+    <script>
+      // Surface load-time failures instead of a silent dark canvas. Classic
+      // and self-contained, so it cannot share js/i18n.js: it keeps its own
+      // two sentences and reads <html lang>, which the head already set.
+      (function () {
+        var bar = document.getElementById("crash");
+        var nb = function () {
+          return document.documentElement.lang !== "en";
+        };
+        function show(msg) {
+          bar.textContent = msg;
+          bar.hidden = false;
+        }
+        window.addEventListener(
+          "error",
+          function (e) {
+            var t = e.target;
+            // data-handled marks a script whose failure is already dealt
+            // with: the two CDN tags name the vendor copy behind them, and
+            // ../arcade/exit.js says "optional" because it is another
+            // repo's file and is simply absent when this game is served on
+            // its own. Any non-empty value counts.
+            if (t && t.tagName === "SCRIPT" && t.dataset && t.dataset.handled)
+              return;
+            if (t && t.tagName === "SCRIPT") {
+              show(
+                nb()
+                  ? "Et skript kunne ikke lastes: " +
+                      t.src +
+                      " (står det js/main.js, kan den egentlige synderen være en av filene den importerer)"
+                  : "A script failed to load: " +
+                      t.src +
+                      " (if this is js/main.js, the real culprit may be one of its imports)",
+              );
+              return;
+            }
+            // An image, stylesheet or media element that fails is a missing
+            // asset, not a broken game; only scripts and real exceptions
+            // belong on this bar.
+            if (t && t !== window && t.tagName) return;
+            show(
+              (nb() ? "Noe gikk i stykker: " : "Something broke: ") +
+                (e.message || e.type),
+            );
+          },
+          true,
+        );
+        window.addEventListener("unhandledrejection", function (e) {
+          show(
+            (nb() ? "Noe gikk i stykker: " : "Something broke: ") +
+              (e.reason && e.reason.message ? e.reason.message : e.reason),
+          );
+        });
+      })();
+    </script>
+    <!--
+      The PWA's update affordance, and the service worker registration behind
+      it. Its own module graph, loaded BEFORE main.js on purpose: a failed
+      import anywhere in the game's graph aborts that whole graph, and an update
+      button that dies with the thing it is meant to update is no use to
+      anybody. It touches no other module and no other module knows it is here.
+    -->
+    <script type="module" src="js/update.js"></script>
+    <script type="module" src="js/screen.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,109 @@
+/*
+ * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
+ * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
+ */
+// v0.1.0  The first playable: one authored map, two teams, Carnage.
+const VERSION = "v0.1.0";
+const MEDIA_VERSION = "m1";
+const CACHE = `battle_maze-${VERSION}`;
+const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
+const HEAVY = /\/(audio|vendor)\//; // fetched when first used, kept across releases
+const ASSETS = [
+  "./", "./index.html", "./manifest.webmanifest", "./css/style.css",
+  "./js/audio.js", "./js/config.js", "./js/i18n.js", "./js/input.js", "./js/intro.js", "./js/main.js", "./js/quality.js", "./js/screen.js", "./js/touch-guard.js", "./js/update.js",
+  "./js/render/arena.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js",
+  "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/rng.js", "./js/sim/trig.js", "./js/sim/world.js",
+  "./icons/favicon-32.png", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png",
+];
+
+// `cache: 'reload'` on everything the install stores. Without it the precache
+// reads through the browser's HTTP cache, which may still hold yesterday's copy
+// of a file, so a new version could be filed with some of the old files in it —
+// on 2026-10-11 dam_break ran a new screens.js against a stale sound.js and the
+// menu never wired up. The arcade learned this first (arcade/sw.js, `fresh`).
+const fresh = (url) => new Request(url, { cache: "reload" });
+
+self.addEventListener("install", (event) => {
+  // No skipWaiting() here. After precaching, the new worker stays WAITING until
+  // the player accepts it from the menu. This is the whole "respect the
+  // session" rule: nothing a deploy does may interrupt a round in progress.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map(fresh))));
+});
+
+self.addEventListener("message", (event) => {
+  const msg = event.data || {};
+  if (msg.type === "SKIP_WAITING") self.skipWaiting();
+  if (msg.type === "GET_VERSION" && event.ports[0]) {
+    event.ports[0].postMessage({ version: VERSION, media: MEDIA_VERSION });
+  }
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            // Ours, and only ours. Widening this prefix would delete a sibling
+            // game's offline install on the shared origin.
+            .filter(
+              (k) => k.startsWith("battle_maze-") && k !== CACHE && k !== MEDIA,
+            )
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  // Cross-origin is left entirely alone: Babylon and its glTF loader come from
+  // jsDelivr pinned with integrity hashes, and the browser's own HTTP cache is
+  // better at immutable CDN bytes than we would be.
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // The arcade's files are the arcade's to version; cached here they would freeze.
+  if (!request.url.startsWith(self.registration.scope)) return;
+
+  // A Range request wants a slice. Answering one with a whole cached body is
+  // how media playback breaks in ways nobody connects back to the worker, so
+  // these go straight to the network.
+  if (request.headers.has("range")) return;
+
+  const store = HEAVY.test(url.pathname) ? MEDIA : CACHE;
+
+  // Matched against ONE named cache rather than the whole CacheStorage. A bare
+  // caches.match() searches every cache this origin holds — ours from older
+  // releases, and every other game in the hub, because the hub is one origin.
+  // Naming the store is what keeps the split above meaning something: a module
+  // can only ever be answered out of this release's cache.
+  event.respondWith(
+    caches
+      .open(store)
+      .then((cache) => cache.match(request, { ignoreSearch: true }))
+      .then((hit) => {
+        if (hit) return hit;
+        return fetch(request)
+          .then((res) => {
+            if (res.ok && res.type === "basic") {
+              const copy = res.clone();
+              caches.open(store).then((c) => c.put(request, copy));
+            }
+            return res;
+          })
+          .catch(() =>
+            // Offline and uncached. A navigation still gets the shell, which is
+            // the difference between the game booting and the browser's
+            // dinosaur. The shell only ever lives in the release cache.
+            request.mode === "navigate"
+              ? caches.open(CACHE).then((c) => c.match("./index.html"))
+              : undefined,
+          );
+      }),
+  );
+});

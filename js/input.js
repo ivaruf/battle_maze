@@ -1,0 +1,51 @@
+/*
+ * input.js — hands. Keyboard and pointer, or two thumbs, turned into the one intent the world understands.
+ *
+ * Presses are latched until a tick has taken them, so a tap between two ticks is never lost and the frame rate does not
+ * matter. A held attack keeps swinging.
+ *
+ * TOUCH: a stick wherever the left thumb lands. On the right, a big attack button: a tap strikes at whoever is nearest
+ * in front of you, a drag aims and strikes where you point. Guard is its own button, held.
+ */
+export function createInput({ canvas, touch, stick, attack, guard, take }) {
+  const keys = new Set(), s = { px: 0, py: 0, pointer: false, down: false, right: false, hit: false, grab: false, mx: 0, mz: 0, drag: null, touchGuard: false, fingers: false }; let on = false;
+  const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  addEventListener("keydown", (e) => { if (!on || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code in MOVE || ["KeyE", "Space", "ShiftLeft", "KeyJ", "KeyK"].includes(e.code)) e.preventDefault(); else return; if (e.repeat) return; keys.add(e.code); if (e.code === "KeyE") s.grab = true; if (e.code === "Space" || e.code === "KeyJ") s.hit = true; });
+  addEventListener("keyup", (e) => keys.delete(e.code));
+  const drop = () => { keys.clear(); s.down = s.right = s.touchGuard = false; s.mx = s.mz = 0; s.drag = null; s.hit = s.grab = false; for (const b of [attack, guard]) b.classList.remove("held"); stick.hidden = true; }; addEventListener("blur", drop);
+  const fingers = (yes) => { if (s.fingers === yes) return; s.fingers = yes; touch.hidden = !(yes && on); document.documentElement.classList.toggle("fingers", yes); };
+  addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; fingers(false); s.pointer = true; s.px = e.clientX; s.py = e.clientY; });
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") { fingers(true); if (on && !stickId && e.clientX < innerWidth * 0.55) grabStick(e); return; }
+    if (!on) return; s.pointer = true; s.px = e.clientX; s.py = e.clientY; if (e.button === 0) (s.down = true), (s.hit = true); if (e.button === 2) s.right = true;
+  });
+  addEventListener("pointerup", (e) => { if (e.pointerType === "touch") return; if (e.button === 0) s.down = false; if (e.button === 2) s.right = false; });
+  if (matchMedia("(pointer: coarse)").matches) fingers(true);
+
+  let stickId = null, ox = 0, oy = 0; const knob = stick.firstElementChild, R = 46;
+  function grabStick(e) { stickId = e.pointerId + 1; ox = Math.max(70, e.clientX); oy = Math.min(innerHeight - 70, e.clientY); stick.hidden = false; stick.style.left = `${ox}px`; stick.style.top = `${oy}px`; knob.style.translate = "0 0"; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer cannot be held */ } }
+  canvas.addEventListener("pointermove", (e) => { if (stickId !== e.pointerId + 1) return; const dx = e.clientX - ox, dy = e.clientY - oy, l = Math.hypot(dx, dy), k = Math.min(1, l / R); if (l > R * 1.5) (ox += (dx / l) * (l - R * 1.5)), (oy += (dy / l) * (l - R * 1.5)), (stick.style.left = `${ox}px`), (stick.style.top = `${oy}px`); s.mx = k > 0.15 ? (dx / l) * k : 0; s.mz = k > 0.15 ? (-dy / l) * k : 0; knob.style.translate = `${(dx / (l || 1)) * k * R}px ${(dy / (l || 1)) * k * R}px`; });
+  for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, (e) => { if (stickId !== e.pointerId + 1) return; stickId = null; s.mx = s.mz = 0; stick.hidden = true; });
+  let hold = null;
+  attack.addEventListener("pointerdown", (e) => { e.preventDefault(); fingers(true); hold = { id: e.pointerId, x: e.clientX, y: e.clientY }; s.hit = true; s.down = true; attack.classList.add("held"); try { attack.setPointerCapture(e.pointerId); } catch { /* as above */ } });
+  attack.addEventListener("pointermove", (e) => { if (hold?.id !== e.pointerId) return; const dx = e.clientX - hold.x, dy = e.clientY - hold.y; if (Math.hypot(dx, dy) > 16) s.drag = Math.atan2(dx, -dy); });
+  for (const t of ["pointerup", "pointercancel"]) attack.addEventListener(t, (e) => { if (hold?.id !== e.pointerId) return; hold = null; s.down = false; s.drag = null; attack.classList.remove("held"); });
+  guard.addEventListener("pointerdown", (e) => { e.preventDefault(); s.touchGuard = true; guard.classList.add("held"); try { guard.setPointerCapture(e.pointerId); } catch { /* as above */ } });
+  for (const t of ["pointerup", "pointercancel"]) guard.addEventListener(t, () => { s.touchGuard = false; guard.classList.remove("held"); });
+  take.addEventListener("click", () => (s.grab = true));
+
+  let face = null; // the way a player without a pointer last went
+  return {
+    get fingers() { return s.fingers; },
+    enable(yes) { on = yes; drop(); touch.hidden = !(on && s.fingers); if (yes) face = null; },
+    /** the aim right now, for drawing: a pointer is followed between ticks */
+    aim(scene, me, foe) {
+      if (s.drag !== null) return (face = s.drag);
+      if (!s.fingers && s.pointer) { const p = scene.ground(s.px, s.py); return Math.atan2(p.x - me.x, p.z - me.z); }
+      const [mx, mz] = this.move(); if (foe && (s.down || s.hit || s.touchGuard || keys.has("KeyK") || me.state !== "none")) return (face = Math.atan2(foe.x - me.x, foe.z - me.z)); if (mx || mz) face = Math.atan2(mx, mz); return face ?? me.yaw;
+    },
+    move() { let x = s.mx, z = s.mz; for (const k of keys) if (MOVE[k]) (x += MOVE[k][0]), (z += MOVE[k][1]); const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; },
+    /** once a tick: takes the presses with it */
+    intent(aim) { const [mx, mz] = this.move(), i = { mx, mz, aim, attack: s.hit || s.down || keys.has("Space") || keys.has("KeyJ"), guard: s.right || s.touchGuard || keys.has("ShiftLeft") || keys.has("KeyK"), take: s.grab }; s.hit = s.grab = false; return i; },
+  };
+}

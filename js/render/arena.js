@@ -1,0 +1,156 @@
+/*
+ * arena.js — the Sunken Mint as a place: stone, glaze, brass, greenery, banners, sea. Built once from a map's tiles, so
+ * a generated maze will get the same treatment. All of the stone is one mesh and all of the trimmings another; the
+ * sun's shadows on the floor are painted once into a small picture.
+ */
+import { Geo, Crowd, C } from "./kit.js";
+import { SUN } from "./paint.js";
+import { TILE as T, WALL_H as H, TEAMS } from "../config.js";
+import { createRng } from "../sim/rng.js";
+
+const CAP = 0.26, OUT = 0.07, TAU = Math.PI * 2;
+
+export function createArena(scene, paint, map) {
+  const stone = new Geo(), trim = new Geo(), rng = createRng(77), { w, h } = map;
+  const near = (x, z) => Math.hypot(x, z) < map.r + map.th - 0.15; // tiles swallowed by the ring
+
+  /* ---------- the walls ---------- */
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+    if (!map.at(tx, ty)) continue;
+    const x0 = map.X(tx), z1 = map.Z(ty), x1 = x0 + T, z0 = z1 - T, cx = x0 + T / 2, cz = z1 - T / 2, mid = [cx, H / 2, cz];
+    if (near(cx, cz)) continue;
+    const E = { n: !map.at(tx, ty - 1), s: !map.at(tx, ty + 1), w: !map.at(tx - 1, ty), e: !map.at(tx + 1, ty) }, edge = tx === 0 || ty === 0 || tx === w - 1 || ty === h - 1;
+    if (tx === 0) E.w = true; if (tx === w - 1) E.e = true; if (ty === 0) E.n = true; if (ty === h - 1) E.s = true;
+    const y0 = edge ? -3 : 0, y1 = H - CAP, side = (a, b, u0, u1) => stone.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], mid, { c: C.stone, kind: 1, uv2: [[u0, y0], [u1, y0], [u1, y1], [u0, y1]] });
+    if (E.s) side([x0, z0], [x1, z0], x0, x1); if (E.n) side([x0, z1], [x1, z1], x0, x1); if (E.w) side([x0, z0], [x0, z1], z0, z1); if (E.e) side([x1, z0], [x1, z1], z0, z1);
+    // the cap: overhanging, with a cut edge that catches the sun
+    const a = x0 - (E.w ? OUT : 0), b = x1 + (E.e ? OUT : 0), c = z0 - (E.s ? OUT : 0), d = z1 + (E.n ? OUT : 0), k = 0.1, ia = a + (E.w ? k : 0), ib = b - (E.e ? k : 0), ic = c + (E.s ? k : 0), id = d - (E.n ? k : 0), yk = H - k;
+    const flat = (P) => P.map((p) => [p[0], p[2]]), top = [[ia, H, ic], [ib, H, ic], [ib, H, id], [ia, H, id]]; const bed = !E.n && !E.s && !E.w && !E.e && [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => map.at(tx + i, ty + j)); // stone too thick for one cap holds a garden
+    if (bed) { stone.face(top, mid, { c: [0.13, 0.25, 0.1], kind: 3, uv2: flat(top) }); for (let i = 0; i < 2; i++) bush(trim, cx + (rng() - 0.5) * T, H - 0.1, cz + (rng() - 0.5) * T, rng, 1.5); continue; }
+    stone.face(top, mid, { c: C.mint, kind: 2, uv2: flat(top) });
+    const lip = (p, q, r, s) => { const P = [p, q, r, s]; stone.face([[p[0], y1, p[2]], [q[0], y1, q[2]], q, p], mid, { c: C.mintEdge }); stone.face(P, mid, { c: [0.52, 0.74, 0.64] }); };
+    if (E.s) lip([a, yk, c], [b, yk, c], [ib, H, ic], [ia, H, ic]); if (E.n) lip([a, yk, d], [b, yk, d], [ib, H, id], [ia, H, id]);
+    if (E.w) lip([a, yk, c], [a, yk, d], [ia, H, id], [ia, H, ic]); if (E.e) lip([b, yk, c], [b, yk, d], [ib, H, id], [ib, H, ic]);
+    // brass on every corner that stands free
+    for (const [zs, xs] of [["n", "w"], ["n", "e"], ["s", "w"], ["s", "e"]]) if (E[zs] && E[xs]) { const px = xs === "w" ? a : b, pz = zs === "s" ? c : d, sx = xs === "w" ? 1 : -1, sz = zs === "s" ? 1 : -1; if (Math.hypot(px, pz) < map.r + map.th + 0.5) continue; trim.box(px + sx * 0.24, H - 0.12, pz + sz * 0.24, 0.6, 0.36, 0.6, { c: C.brass, metal: 0.75, cut: 0.08 }); trim.box(px + sx * 0.12, H - 0.62, pz + sz * 0.12, 0.3, 0.66, 0.3, { c: C.brass, metal: 0.7, top: 1, bottom: 0.7 }); }
+    if (E.s && !edge && !E.w && !E.e && rng() < 0.3) meander(trim, cx, 1.02, z0 - 0.02, 0);
+    if (E.s && rng() < 0.2) ivy(trim, cx + (rng() - 0.5), z0 - 0.06, rng, 0.8 + rng() * 0.8);
+    if (rng() < (edge ? 0.2 : 0.035)) bush(trim, cx + (rng() - 0.5) * 0.6, H, cz + (rng() - 0.5) * 0.6, rng);
+  }
+  function meander(g, x, y, z, yaw) { // the labyrinth key, in brass, on the face of a wall
+    const s = 0.115, P = [[-3, -3, 7, 1], [3, -3, 1, 7], [-3, 3, 7, 1], [-3, -1, 1, 5], [-3, -1, 5, 1], [1, -1, 1, 3], [-1, 1, 3, 1]];
+    g.placed(x, y, z, yaw, () => { for (const [a, b, ww, hh] of P) g.box((a + (ww - 1) / 2) * s, (b + (hh - 1) / 2) * s, 0, ww * s, hh * s, 0.06, { c: C.brass, metal: 0.65 }); });
+  }
+  function leaf(g, x, y, z, s, r) { const a = r() * TAU, q = 0.5 + r() * 0.7, c = [0.2 + r() * 0.3, 0.42 + r() * 0.22, 0.12], u = Math.cos(a) * s, v = Math.sin(a) * s; g.face([[x - u, y - v * 0.6, z], [x + v * q * 0.5, y - s * 0.5, z - s * 0.5], [x + u, y + v * 0.6, z - s * 0.2], [x - v * q * 0.5, y + s * 0.5, z - s * 0.1]], [x, y - 0.1, z + 1], { c }); }
+  function ivy(g, x, z, r, len) { for (let i = 0; i < 16; i++) { const t = i / 16; leaf(g, x + (r() - 0.5) * 0.7 * (1 - t * 0.6), H + 0.05 - t * len, z - 0.05 - r() * 0.05, 0.13 + r() * 0.06, r); } }
+  function bush(g, x, y, z, r, k = 1) { for (let i = 0; i < 12 * k * k * k; i++) { const a = r() * TAU, d = r() * 0.42 * k, c = [0.17 + r() * 0.26, 0.36 + r() * 0.2, 0.11], s = 0.13 + r() * 0.09, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, py = y + 0.1 + r() * 0.25; g.face([[px - s, py, pz - s * 0.4], [px, py + s * 0.5, pz - s], [px + s, py + s * 0.3, pz + s * 0.2], [px, py + s * 0.8, pz + s]], [px, py - 1, pz], { c }); } }
+
+  /* ---------- the ring ---------- */
+  const { r, th } = map, posts = [];
+  for (const [i, g] of map.gates.entries()) {
+    const sorted = [...map.gates].sort((a, b) => ((a.a + TAU) % TAU) - ((b.a + TAU) % TAU)), k = sorted.indexOf(g), n = sorted[(k + 1) % sorted.length];
+    const from = g.a + g.half; let to = n.a - n.half; while (to < from) to += TAU; const N = Math.ceil((to - from) / 0.075);
+    const P = (a, d, y) => [Math.sin(a) * d, y, Math.cos(a) * d];
+    for (let j = 0; j < N; j++) {
+      const a = from + ((to - from) * j) / N, b = from + ((to - from) * (j + 1)) / N, m = P((a + b) / 2, r + th / 2, H / 2), ri = r - OUT, ro = r + th + OUT, y1 = H - CAP, q = 0.1;
+      for (const d of [r, r + th]) stone.face([P(a, d, 0), P(b, d, 0), P(b, d, y1), P(a, d, y1)], m, { c: C.stone, kind: 1, uv2: [[a * d, 0], [b * d, 0], [b * d, y1], [a * d, y1]] });
+      stone.face([P(a, ri + q, H + 0.05), P(b, ri + q, H + 0.05), P(b, ro - q, H + 0.05), P(a, ro - q, H + 0.05)], m, { c: C.mint, kind: 2, uv2: [[a * r, 0.05], [b * r, 0.05], [b * r, th], [a * r, th]] });
+      for (const [d, e] of [[ri, ri + q], [ro, ro - q]]) { stone.face([P(a, d, y1), P(b, d, y1), P(b, d, H - q), P(a, d, H - q)], m, { c: C.mintEdge }); stone.face([P(a, d, H - q), P(b, d, H - q), P(b, e, H + 0.05), P(a, e, H + 0.05)], m, { c: [0.52, 0.74, 0.64] }); }
+    }
+    for (let j = 1; j < 3; j++) { const a = from + ((to - from) * j) / 3, x = Math.sin(a) * (r - 0.03), z = Math.cos(a) * (r - 0.03); if (z > 0) meander(trim, x, 1.02, z, a); }
+    for (const a of [from, to]) { // a brass-bound pillar on each side of every gate
+      const x = Math.sin(a) * (r + th / 2), z = Math.cos(a) * (r + th / 2);
+      stone.placed(x, 0, z, a, () => stone.box(0, H / 2, 0, 0.7, H, th + 0.24, { c: C.stoneDark, kind: 1 })); trim.placed(x, 0, z, a, () => { trim.box(0, H + 0.05, 0, 0.98, 0.42, th + 0.52, { c: C.brass, metal: 0.75, cut: 0.12 }); trim.box(0, 0.16, 0, 0.86, 0.32, th + 0.4, { c: C.brassDark, metal: 0.6, cut: 0.08 }); });
+      posts.push([x, z, a]);
+    }
+  }
+
+  /* ---------- the island ---------- */
+  for (let k = 0; k < 190; k++) {
+    const along = rng() * (map.halfW + map.halfH) * 4; let x, z; const W = map.halfW, D = map.halfH;
+    if (along < W * 2) (x = along - W), (z = D); else if (along < W * 4) (x = along - W * 3), (z = -D); else if (along < W * 4 + D * 2) (x = W), (z = along - W * 4 - D); else (x = -W), (z = along - W * 4 - D * 3);
+    const o = 0.4 + rng() * 2.2, s = 0.8 + rng() * 1.5; if (Math.abs(x) === W) x += Math.sign(x) * o; else z += Math.sign(z) * o;
+    const n = 5 + Math.floor(rng() * 3), c = [0.3 + rng() * 0.08, 0.29 + rng() * 0.06, 0.31 + rng() * 0.05], top = -1.6 + rng() * 1.9 - o * 0.3;
+    trim.turned(n, [[-4.2, s * 1.2], [top - 0.7, s * (0.9 + rng() * 0.2)], [top, s * 0.5]], { x, z, turn: rng() * 6, c });
+  }
+
+  /* ---------- stands, poles, banners ---------- */
+  for (const s of map.stands) {
+    trim.turned(8, [[0, 0.82], [0.16, 0.78], [0.2, 0.62], [0.42, 0.52]], { x: s.x, z: s.z, c: C.brassDark, metal: 0.55 }); trim.turned(8, [[0.42, 0.62], [0.5, 0.66], [0.56, 0.58]], { x: s.x, z: s.z, c: C.brass, metal: 0.8 });
+  }
+  const flags = [], pole = (x, z, y0, y1, team, size = 1) => { trim.turned(6, [[y0, 0.075], [y1, 0.055]], { x, z, c: C.wood }); trim.turned(6, [[y1, 0.05], [y1 + 0.1, 0.15], [y1 + 0.34, 0.02]], { x, z, c: C.brass, metal: 0.8 }); trim.box(x + 0.55 * size, y1 - 0.12, z, 1.2 * size, 0.07, 0.07, { c: C.brass, metal: 0.7 }); flags.push({ x: x + 0.6 * size, y: y1 - 0.16, z: z - 0.04, team, size }); };
+  map.spawns.forEach((list, t) => { const sx = t ? 1 : -1; for (const dz of [-5.6, 5.6]) pole(sx * (map.halfW - 0.75) - (t ? 0 : 0), dz, H, H + 3.4, t, 1.25); pole(sx * (map.halfW - 9.9), sx * 7.4, H, H + 2.6, t); });
+  posts.forEach(([x, z], i) => { if (i % 2 === 0) pole(x, z, H + 0.2, H + 2.2, x < -1 ? 0 : 1, 0.8); }); // pennants over every gate: which way is in, seen over the walls
+
+  const stoneMesh = stone.mesh("stone", scene, paint.stone), trimMesh = trim.mesh("trim", scene, paint.solid);
+  for (const m of [stoneMesh, trimMesh]) { m.freezeWorldMatrix(); m.alwaysSelectAsActiveMesh = true; }
+
+  // cloth: a swallowtail with the team's own shape on it, one mesh per team, waving in the shader
+  TEAMS.forEach((team) => {
+    const g = new Geo(), N = 5, wd = 1.0, len = 1.7, y = (i) => -(i / N) * len;
+    for (let i = 0; i < N; i++) { const cut = i === N - 1, f = [[-wd / 2, y(i), 0], [wd / 2, y(i), 0], [wd / 2, y(i + 1), 0], ...(cut ? [[0, y(i + 1) + 0.32, 0]] : []), [-wd / 2, y(i + 1), 0]], u = f.map((p) => [Math.max(0, -p[1] / len), 0]); if (cut) { g.face([f[0], f[1], f[3]], [0, 0, 1], { c: C.cloth, team: 1, uv2: [u[0], u[1], u[3]] }); g.face([f[1], f[2], f[3]], [0, 0, 1], { c: C.cloth, team: 1, uv2: [u[1], u[2], u[3]] }); g.face([f[0], f[3], f[4]], [0, 0, 1], { c: C.cloth, team: 1, uv2: [u[0], u[3], u[4]] }); } else g.face(f, [0, 0, 1], { c: C.cloth, team: 1, uv2: u }); }
+    emblem(g, team.shape, 0, -0.72, -0.11, 0.34, { c: C.bone, wave: len });
+    const mine = flags.filter((f) => f.team === team.id), crowd = new Crowd(g.mesh(`flags${team.id}`, scene, paint.flag), mine.length);
+    for (const f of mine) crowd.put([f.size, 0, 0, 0, 0, f.size, 0, 0, 0, 0, f.size, 0, f.x, f.y, f.z, 1], ...team.rgb, 1); crowd.flush();
+  });
+
+  /* ---------- the floor, the light on it, and the sea ---------- */
+  const floor = BABYLON.MeshBuilder.CreateGround("floor", { width: map.halfW * 2, height: map.halfH * 2 }, scene); floor.material = paint.floor; floor.isPickable = false;
+  const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 420, height: 420 }, scene); sea.position.y = -2.6; sea.material = paint.sea; sea.isPickable = false;
+  const half = new BABYLON.Vector2(map.halfW, map.halfH); paint.floor.setVector2("half_", half); paint.sea.setVector2("half_", half); paint.floor.setVector2("ring", new BABYLON.Vector2(map.r, map.th));
+  paint.floor.setTexture("baked", bakeLight(scene, map)); paint.floor.setTexture("sunmap", paintSun(scene));
+  const seen = new Uint8Array(w * h * 4).fill(255), now = new Float32Array(w * h).fill(1), want = new Float32Array(w * h).fill(1);
+  const seenTex = BABYLON.RawTexture.CreateRGBATexture(seen, w, h, scene, false, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); seenTex.wrapU = seenTex.wrapV = 0; paint.floor.setTexture("seen", seenTex); paint.floor.setFloat("fog", 0);
+
+  let clock = 0, turnOf = 0;
+  return {
+    /** what the local knight can see, laid over the floor: looked up in thirds, ten times a second, and eased in between */
+    look(dt, hero) {
+      paint.floor.setFloat("fog", hero ? 1 : 0); if (!hero) return;
+      if ((clock += dt) > 0.034) {
+        clock = 0; turnOf = (turnOf + 1) % 3;
+        for (let y = 0; y < h; y++) for (let x = (y + turnOf) % 3; x < w; x += 3) { const px = map.X(x + 0.5), pz = map.Z(y + 0.5), d = Math.hypot(px - hero.x, pz - hero.z), i = y * w + x; want[i] = d > 27 ? 0 : map.at(x, y) ? 0.5 : map.clear(hero.x, hero.z, px, pz) ? 1 : 0; }
+      }
+      const e = 1 - Math.exp(-dt * 9); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; now[i] += (want[i] - now[i]) * e; seen[((h - 1 - y) * w + x) * 4] = now[i] * 255; }
+      seenTex.update(seen);
+    },
+  };
+}
+
+/** a team's shape as a raised badge in the xy plane, facing -z */
+export function emblem(g, shape, x, y, z, s, o = {}) {
+  const c = o.c ?? C.bone, back = [x, y, z + 1], wave = o.wave, put = (P) => g.face(P.map(([a, b]) => [x + a * s, y + b * s, z]), back, { c, uv2: P.map((p) => [wave ? Math.max(0, -(y + p[1] * s) / wave) : 0, 0]) });
+  if (shape === "chevron") { put([[-1, 0.55], [-0.45, 0.55], [0, 0], [0, -0.75]]); put([[1, 0.55], [0.45, 0.55], [0, 0], [0, -0.75]]); }
+  else put(Array.from({ length: 12 }, (_, i) => [Math.sin((i / 12) * TAU) * 0.72, Math.cos((i / 12) * TAU) * 0.72]));
+}
+
+/** the sun's shadow of every wall, and the dimness along their feet, painted from above once */
+function bakeLight(scene, map) {
+  const k = 16, W = Math.round(map.halfW * 2 * k), D = Math.round(map.halfH * 2 * k), cv = document.createElement("canvas"); cv.width = W; cv.height = D;
+  const g = cv.getContext("2d", { willReadFrequently: true }), px = (x) => (x + map.halfW) * k, pz = (z) => (map.halfH - z) * k, len = H / SUN[1];
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, D);
+  const walls = (dx, dz, grow) => {
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.at(x, y)) g.fillRect(px(map.X(x) + dx) - grow, pz(map.Z(y) + dz) - grow, T * k + grow * 2, T * k + grow * 2);
+    g.lineWidth = map.th * k + grow * 2; const s = [...map.gates].sort((a, b) => ((a.a + TAU) % TAU) - ((b.a + TAU) % TAU));
+    s.forEach((q, i) => { const n = s[(i + 1) % s.length], a = q.a + q.half; let b = n.a - n.half; while (b < a) b += TAU; g.beginPath(); g.arc(px(dx), pz(dz), (map.r + map.th / 2) * k, a - Math.PI / 2, b - Math.PI / 2); g.stroke(); });
+  };
+  g.fillStyle = g.strokeStyle = "rgba(0,0,0,.16)"; for (const q of [13, 8, 4]) walls(0, 0, q);
+  g.fillStyle = g.strokeStyle = "#1c1c1c"; for (let i = 0; i <= 14; i++) walls((-SUN[0] * len * i) / 14, (-SUN[2] * len * i) / 14, 0);
+  // soften: twice down and up is a cheap, even blur
+  const s = document.createElement("canvas"); s.width = W / 2; s.height = D / 2; const q = s.getContext("2d"); q.drawImage(cv, 0, 0, W / 2, D / 2); g.drawImage(s, 0, 0, W, D);
+  const t = new BABYLON.DynamicTexture("light", { width: W, height: D }, scene, true); t.getContext().drawImage(cv, 0, 0); t.update(true); t.wrapU = t.wrapV = 0; t.anisotropicFilteringLevel = 4; return t;
+}
+
+/** the labyrinth sun, inlaid flush in the middle of the floor */
+function paintSun(scene) {
+  const S = 1024, t = new BABYLON.DynamicTexture("sun", S, scene, true), g = t.getContext(), u = S / 13; g.clearRect(0, 0, S, S); g.translate(S / 2, S / 2);
+  const gold = g.createLinearGradient(-300, -300, 300, 300); gold.addColorStop(0, "#e3ac45"); gold.addColorStop(0.5, "#c98a2c"); gold.addColorStop(1, "#a9691d");
+  const dark = "#8a5c26", ray = (n, r0, r1, wd, turn) => { for (let i = 0; i < n; i++) { g.save(); g.rotate(((i + turn) / n) * TAU); g.beginPath(); g.moveTo(-wd, -r0); g.lineTo(0, -r1); g.lineTo(wd, -r0); g.closePath(); g.fillStyle = gold; g.fill(); g.lineWidth = 3; g.strokeStyle = dark; g.stroke(); g.restore(); } };
+  ray(20, 3.7 * u, 6 * u, 0.42 * u, 0); ray(20, 3.7 * u, 4.7 * u, 0.24 * u, 0.5);
+  const disc = (r, c, line) => { g.beginPath(); g.arc(0, 0, r * u, 0, TAU); g.fillStyle = c; g.fill(); if (line) { g.lineWidth = line; g.strokeStyle = dark; g.stroke(); } };
+  disc(3.75, gold, 5); disc(3.15, "#b98f58", 5); disc(2.95, gold, 4); disc(2.62, "#c79f69", 4);
+  g.lineWidth = 0.34 * u; g.lineJoin = "miter"; g.lineCap = "butt"; // the labyrinth itself: one line, wound inwards
+  const p = new Path2D("M-5 5V-5H5V5H-3V-3H3V3H-1V-1H1"), m = new DOMMatrix().scale(0.36 * u), q = new Path2D(); q.addPath(p, m); g.strokeStyle = dark; g.lineWidth = 0.42 * u; g.stroke(q); g.strokeStyle = gold; g.lineWidth = 0.32 * u; g.stroke(q);
+  g.globalCompositeOperation = "source-atop"; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? "255,235,180" : "70,40,10"},.06)`; g.fillRect((Math.random() - 0.5) * S, (Math.random() - 0.5) * S, 3 + Math.random() * 26, 1.5); }
+  t.update(true); t.hasAlpha = true; t.wrapU = t.wrapV = 0; t.anisotropicFilteringLevel = 8; return t;
+}

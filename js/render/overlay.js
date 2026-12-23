@@ -1,0 +1,28 @@
+/*
+ * overlay.js — the flat layer over the scene: a slim bar over whoever is hurt, and the fighting you can hear but not
+ * see. A clash behind a wall rings outwards in brass where it happened, or from the edge of the screen if that is off
+ * it, so the game says the same with the sound off.
+ */
+import { TEAMS, KNIGHT } from "../config.js";
+
+export function createOverlay(canvas) {
+  const g = canvas.getContext("2d"), rings = Array.from({ length: 14 }, () => ({ x: 0, z: 0, age: 9, loud: 1 })); let W = 0, H = 0, next = 0, d = 1;
+  return {
+    resize() { d = Math.min(2, window.devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * d; canvas.height = H * d; },
+    clash(x, z, loud) { Object.assign(rings[next], { x, z, age: 0, loud }); next = (next + 1) % rings.length; },
+    clear() { for (const r of rings) r.age = 9; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); },
+    frame(dt, scene, world, mine) {
+      g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+      for (const r of rings) {
+        if ((r.age += dt) > 0.7) continue; const p = scene.project(r.x, 1.6, r.z), k = r.age / 0.7, m = 34, x = Math.max(m, Math.min(W - m, p.x)), y = Math.max(m + 40, Math.min(H - m, p.y)), off = x !== p.x || y !== p.y;
+        g.strokeStyle = `rgba(255,214,130,${(1 - k) * (off ? 0.95 : 0.8) * r.loud})`; g.lineWidth = 2.5; const a = Math.atan2(p.y - y, p.x - x);
+        for (let i = 0; i < 2; i++) { g.beginPath(); const q = 5 + k * 20 + i * 7; off ? g.arc(x, y, q, a - 0.8, a + 0.8) : g.arc(x, y, q, 0, 6.2832); g.stroke(); }
+      }
+      for (const k of world.knights) {
+        const m = scene.mind(k.id); if (!k.alive || m.seen < 0.5 || (k.hp >= KNIGHT.hp && k.guard >= KNIGHT.guard && k.id !== mine)) continue;
+        if (k.id === mine) continue; // yours is in the corner, large
+        const p = scene.project(m.x, 2.35, m.z), w = 38, x = Math.round(p.x - w / 2), y = Math.round(p.y - 6); g.fillStyle = "rgba(9,22,34,.82)"; g.fillRect(x - 2, y - 2, w + 4, k.guard < KNIGHT.guard ? 12 : 8); g.fillStyle = TEAMS[k.team].css; g.fillRect(x, y, (w * Math.max(0, k.hp)) / KNIGHT.hp, 4); if (k.guard < KNIGHT.guard) { g.fillStyle = "#ffd984"; g.fillRect(x, y + 6, (w * k.guard) / KNIGHT.guard, 2); }
+      }
+    },
+  };
+}

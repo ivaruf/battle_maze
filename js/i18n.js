@@ -1,0 +1,40 @@
+/*
+ * i18n.js — every word Battle Maze says, in bokmål and in English (hub CLAUDE.md §2). Norwegian unless the player has
+ * chosen English somewhere in the arcade; arcade.lang.v1 is one key for every game on the origin. A value may be a
+ * function, because a language is not a template with blanks in it.
+ */
+const KEY = "arcade.lang.v1", LANGS = ["nb", "en"];
+const STRINGS = {
+  nb: {
+    view: "Labyrinten og arenaen", kicker: "Finn våpen. Finn veien. Vinn midten.", menu: "Meny", mute: "Lyd av", unmute: "Lyd på", play: "Spill", back: "Tilbake", resume: "Fortsett", restart: "Start på nytt", leave: "Avslutt", settings: "Innstillinger", paused: "Pause",
+    "row.size": "Riddere per lag", "row.skill": "Motstand", easy: "Lett", normal: "Middels", hard: "Vrien", music: "Musikk", sfx: "Effekter", language: "Språk", "exit.arcade": "Tilbake til arkaden", "exit.close": "Lukk", "exit.refused": "Lukk vinduet selv",
+    "duel": "duell", "of": (n) => (n === 1 ? "1 mot 1, duell" : `${n} mot ${n}`),
+    "team.cyan": "Turkis", "team.coral": "Korall", you: "Du", sword: "Sverd", axe: "Øks", mace: "Stridsklubbe", shield: "Skjold", attack: "Slå", guard: "Dekk", health: "Helse", guardbar: "Dekning",
+    "take": (k) => `Ta ${{ sword: "sverdet", axe: "øksa", mace: "stridsklubba", shield: "skjoldet" }[k]}`, "take.two": "Ta øksa, slipp skjoldet", "take.drop": "Ta skjoldet, bytt øksa i sverd",
+    got: (k) => ({ sword: "Sverd: raskt og presist", axe: "Øks: bredt slag, treffer flere", mace: "Stridsklubbe: knuser dekning", shield: "Skjold: hold dekning mot slaget" })[k],
+    "goal": "Flest felte riddere når tiden er ute, vinner", go: "Kjemp!", "felled": (n) => `Du felte ${n}`, "fell": (n) => `Felt av ${n}`, "both": (n) => `Du og ${n} felte hverandre`, broken: "Dekningen din er brutt!", broke: "Du brøt dekningen!", last: "Ti sekunder igjen",
+    "tip.keys": "<b>WASD</b> gå · <b>mus</b> sikt · <b>venstre</b> slå · <b>høyre</b> dekk · <b>E</b> ta", "tip.touch": "Venstre tommel går. Trykk for å slå, dra for å sikte.",
+    win: (t) => `${t} vinner`, draw: "Uavgjort", won: "Seier!", lost: "Tap", again: "Spill igjen", "col.felled": "Felt", "col.falls": "Falt", "col.name": "Ridder", score: "Poeng", time: "Tid igjen",
+    crash: "Babylon.js kunne ikke lastes. En annonseblokkerer kan ha stoppet både kopien på nett og vendor/babylon.js.",
+  },
+  en: {
+    view: "The maze and the arena", kicker: "Find a weapon. Find a way in. Win the middle.", menu: "Menu", mute: "Mute", unmute: "Unmute", play: "Play", back: "Back", resume: "Resume", restart: "Restart", leave: "End match", settings: "Settings", paused: "Paused",
+    "row.size": "Knights a side", "row.skill": "Opposition", easy: "Easy", normal: "Medium", hard: "Hard", music: "Music", sfx: "Effects", language: "Language", "exit.arcade": "Back to arcade", "exit.close": "Close", "exit.refused": "Close the window yourself",
+    "duel": "duel", "of": (n) => (n === 1 ? "1 against 1, a duel" : `${n} against ${n}`),
+    "team.cyan": "Cyan", "team.coral": "Coral", you: "You", sword: "Sword", axe: "Axe", mace: "Mace", shield: "Shield", attack: "Strike", guard: "Guard", health: "Health", guardbar: "Guard",
+    "take": (k) => `Take the ${k}`, "take.two": "Take the axe, drop the shield", "take.drop": "Take the shield, axe becomes sword",
+    got: (k) => ({ sword: "Sword: quick and precise", axe: "Axe: a wide blow that hits several", mace: "Mace: breaks a guard", shield: "Shield: hold guard towards the blow" })[k],
+    "goal": "Most knights felled when time runs out wins", go: "Fight!", "felled": (n) => `You felled ${n}`, "fell": (n) => `Felled by ${n}`, "both": (n) => `You and ${n} felled each other`, broken: "Your guard is broken!", broke: "You broke their guard!", last: "Ten seconds left",
+    "tip.keys": "<b>WASD</b> move · <b>mouse</b> aim · <b>left</b> strike · <b>right</b> guard · <b>E</b> take", "tip.touch": "Left thumb moves. Tap to strike, drag to aim.",
+    win: (t) => `${t} wins`, draw: "A draw", won: "Victory!", lost: "Defeat", again: "Play again", "col.felled": "Felled", "col.falls": "Fell", "col.name": "Knight", score: "Score", time: "Time left",
+    crash: "Babylon.js could not load. A content blocker may have stopped both the CDN copy and vendor/babylon.js.",
+  },
+};
+let lang = "nb"; try { const v = localStorage.getItem(KEY); if (LANGS.includes(v)) lang = v; } catch { /* bokmål */ }
+document.documentElement.lang = lang;
+const warned = new Set();
+export const getLang = () => lang;
+export function t(key, ...args) { const v = STRINGS[lang][key] ?? STRINGS.en[key]; if (v === undefined) { if (!warned.has(key)) warned.add(key), console.warn(`battle_maze: no words for ${key}`); return key; } return typeof v === "function" ? v(...args) : v; }
+export function paintStatic(root = document) { for (const e of root.querySelectorAll("[data-i18n]")) e.textContent = t(e.dataset.i18n); for (const e of root.querySelectorAll("[data-i18n-label]")) { const w = t(e.dataset.i18nLabel); e.setAttribute("aria-label", w); e.title = w; } }
+export function setLang(next) { if (!LANGS.includes(next)) return; lang = next; document.documentElement.lang = lang; try { localStorage.setItem(KEY, lang); } catch { /* this visit only */ } paintStatic(); document.dispatchEvent(new CustomEvent("arcade:lang", { detail: lang })); }
+paintStatic();

@@ -1,0 +1,76 @@
+/*
+ * scene.js — the engine, the camera, the sparks and dust. Give it a world and it shows it; it never changes one.
+ *
+ * THE CAMERA never turns: north is always up, so a corner learned once stays learned. It sits high and a little south,
+ * leans towards where you aim, and pulls in on a tall phone so knights stay big enough to read.
+ */
+import { createPaint } from "./paint.js";
+import { createArena } from "./arena.js";
+import { createKnights } from "./knights.js";
+import { Crowd } from "./kit.js";
+import { QUALITY_LEVELS, TEAMS } from "../config.js";
+
+const PITCH = 0.98, FOV = 0.5, BITS = 220;
+
+export function createScene(canvas, map, level) {
+  const engine = new BABYLON.Engine(canvas, true, { antialias: true, adaptToDeviceRatio: false, powerPreference: "high-performance" });
+  const scale = () => engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_LEVELS[level].dpr)); scale();
+  const scene = new BABYLON.Scene(engine); scene.clearColor = new BABYLON.Color4(0.05, 0.32, 0.42, 1); scene.skipPointerMovePicking = true; scene.autoClear = true;
+  const camera = new BABYLON.TargetCamera("camera", new BABYLON.Vector3(0, 30, -20), scene); camera.fov = FOV; camera.minZ = 2; camera.maxZ = 260;
+  const paint = createPaint(scene), arena = createArena(scene, paint, map); let knights = null;
+  const aim = new BABYLON.Vector3(0, 0, 0), place = new BABYLON.Vector3(0, 0, 0); let cx = 0, cz = 0, dist = 40, shake = 0, spin = 0, snap = true;
+
+  /* ---------- sparks and dust: one pool each, written over when full ---------- */
+  const bits = new Float32Array(BITS * 11), m = new Float32Array(16); let next = 0; m[15] = 1; // x y z vx vy vz age life size kind hue
+  const quad = (name, mat) => { const q = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData(); v.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]; v.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; v.indices = [0, 1, 2, 0, 2, 3]; v.applyToMesh(q); q.material = mat; q.isPickable = false; q.alphaIndex = 9; return new Crowd(q, BITS); };
+  const sparks = quad("sparks", paint.spark), dust = quad("dust", paint.blob), flare = quad("flare", paint.halo);
+  const bit = (x, y, z, vx, vy, vz, life, size, kind, hue = 0) => { bits.set([x, y, z, vx, vy, vz, 0, life, size, kind, hue], next * 11); next = (next + 1) % BITS; };
+  const HUES = [[1, 0.72, 0.28], [0.85, 0.75, 0.62], ...TEAMS.map((t) => t.rgb), [1, 0.86, 0.45]];
+  function burst(x, y, z, yaw, n, power, hue = 0) { n = Math.round(n * QUALITY_LEVELS[level].sparks); for (let i = 0; i < n; i++) { const a = yaw + (Math.random() - 0.5) * 2.4, v = power * (0.35 + Math.random()); bit(x, y, z, Math.sin(a) * v, 1.5 + Math.random() * power * 0.7, Math.cos(a) * v, 0.16 + Math.random() * 0.24, 0.05 + Math.random() * 0.05, 0, hue); } bit(x, y, z, 0, 0, 0, 0.13, 0.55 + power * 0.06, 2, hue); }
+  const puff = (x, z, n, s = 0.4) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; bit(x, 0.15, z, Math.sin(a) * 1.4, 0.5, Math.cos(a) * 1.4, 0.4 + Math.random() * 0.3, s * (0.6 + Math.random() * 0.6), 1, 1); } };
+  function drawBits(dt) {
+    const c = Math.cos(PITCH), s = Math.sin(PITCH);
+    for (let i = 0; i < BITS; i++) {
+      const o = i * 11; if (bits[o + 6] >= bits[o + 7]) continue; bits[o + 6] += dt; const k = bits[o + 9], f = 1 - bits[o + 6] / bits[o + 7]; if (f <= 0) continue;
+      bits[o] += bits[o + 3] * dt; bits[o + 1] = Math.max(0.04, bits[o + 1] + bits[o + 4] * dt); bits[o + 2] += bits[o + 5] * dt; if (k === 0) bits[o + 4] -= 16 * dt; else (bits[o + 3] *= 0.94), (bits[o + 5] *= 0.94);
+      // facing the camera; a spark is stretched along where it is going on the screen
+      let ux = 1, uy = 0, L = bits[o + 8], S = L; if (k === 0) { const sx = bits[o + 3], sy = bits[o + 4] * c + bits[o + 5] * s, l = Math.hypot(sx, sy) || 1; (ux = sx / l), (uy = sy / l), (S = L + l * 0.028); } else if (k === 1) L = S = L * (1.6 - f * 0.6);
+      m[0] = ux * S; m[1] = uy * c * S; m[2] = uy * s * S; m[4] = -uy * L; m[5] = ux * c * L; m[6] = ux * s * L; m[8] = 0; m[9] = s; m[10] = -c; m[12] = bits[o]; m[13] = bits[o + 1]; m[14] = bits[o + 2];
+      const h = HUES[bits[o + 10]]; (k === 0 ? sparks : k === 1 ? dust : flare).put(m, h[0], h[1], h[2], k === 1 ? f * 0.38 : f);
+    }
+    sparks.flush(); dust.flush(); flare.flush();
+  }
+
+  const v0 = new BABYLON.Vector3(), id = BABYLON.Matrix.Identity(), out = new BABYLON.Vector3();
+  return {
+    engine, scene,
+    show(world) { knights?.dispose(); knights = createKnights(scene, paint, world, world.stands); snap = true; },
+    quality(l) { level = l; scale(); },
+    resize() { scale(); engine.resize(); },
+    /** confirmed events only: nothing here is drawn for a swing that might have landed */
+    event(e, mine) {
+      knights.event(e); const me = e.who === mine || e.whom === mine;
+      if (e.type === "hit") { burst(e.x, 1.05, e.z, e.yaw, e.weapon === "sword" ? 9 : 16, e.weapon === "sword" ? 5 : 7); if (me) shake = Math.max(shake, e.whom === mine ? 0.3 : e.weapon === "sword" ? 0.09 : 0.2); }
+      if (e.type === "block") { burst(e.x, 1.1, e.z, e.yaw + Math.PI, 12, 5, 4); if (me) shake = Math.max(shake, 0.08); }
+      if (e.type === "break") { burst(e.x, 1.1, e.z, e.yaw, 24, 8, 4); puff(e.x, e.z, 5); if (me) shake = Math.max(shake, 0.32); }
+      if (e.type === "defeat") { puff(e.x, e.z, 8, 0.5); if (me) shake = Math.max(shake, 0.26); }
+      if (e.type === "take") burst(e.x, 1.2, e.z, 0, 12, 3, 4);
+      if (e.type === "spawn") puff(e.x, e.z, 6, 0.5);
+    },
+    fanfare(team) { for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, d = Math.random() * 11; bit(Math.sin(a) * d + cx * 0.6, 2 + Math.random() * 7, Math.cos(a) * d + cz * 0.6, (Math.random() - 0.5) * 3, 3 + Math.random() * 5, (Math.random() - 0.5) * 3, 1 + Math.random() * 1.2, 0.09, 0, team === null ? 4 : i % 3 ? 2 + team : 4); } },
+    /** where the pointer touches the ground */
+    ground(px, py) { const s = engine.getHardwareScalingLevel(), r = scene.createPickingRay(px / s, py / s, id, camera); const k = (1.0 - r.origin.y) / r.direction.y; v0.set(r.origin.x + r.direction.x * k, 0, r.origin.z + r.direction.z * k); return v0; },
+    /** a place in the world as css pixels */
+    project(x, y, z) { v0.set(x, y, z); const s = engine.getHardwareScalingLevel(); BABYLON.Vector3.ProjectToRef(v0, id, scene.getTransformMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()), out); out.x *= s; out.y *= s; return out; },
+    mind: (i) => knights.mind[i],
+    /** view: { mine, aim, ax, az, sees, attract, win } */
+    frame(dt, time, part, view) {
+      knights.frame(dt, time, part, view.mine, view.aim, view.sees);
+      const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
+      if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else { spin += dt * 0.07; const f = knights.crowded(); (tx = f[0] + Math.sin(spin) * 1.5 + (wide > 1.1 ? -4.5 : 0)), (tz = f[1] + (wide > 1.1 ? 0 : -8.5)), (td = wide > 1 ? 27 : 30); }
+      const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
+      const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
+      arena.look(dt, hero); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
+    },
+  };
+}
