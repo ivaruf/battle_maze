@@ -83,7 +83,7 @@ const FRAG = `precision highp float;
     vec3 c = lit(base, N, V, vM.x);
     c = mix(c, vec3(1.,.97,.86), min(flash,1.)*.75);
     #ifdef FOG
-    float top = smoothstep(1.7, 1.95, vP.y); c = unseen(c, inSight(vP + N*.05, mix(.2, 1.75, top)), mix(.16, .36, top));
+    float top = smoothstep(1.7, 1.95, vP.y); c = unseen(c, inSight(vP + N*.05, mix(.2, 1.75, top)), mix(.26, .42, top));
     #endif
     gl_FragColor = vec4(c,1.);
   }`;
@@ -104,7 +104,7 @@ const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform
     c *= .93+.14*noise(p*2.1); c *= .97+.06*noise(p*17.);
     vec2 t = vec2(vP.x/half_.x, vP.z/half_.y)*.5+.5; float sh = texture2D(baked, t).r;
     c *= mix(vec3(.4,.45,.62), vec3(1.08,1.02,.94), sh);
-    c = unseen(c, inSight(vP, .1), .16);
+    c = unseen(c, inSight(vP, .1), .3);
     gl_FragColor = vec4(c,1.);
   }`;
 const SEA = `precision highp float; varying vec3 vP; uniform float time; uniform vec2 half_; ${COMMON}
@@ -128,6 +128,8 @@ const GLOW_V = `precision highp float; attribute vec3 position; attribute vec2 u
 const GLOW = {
   blob: `float r = length(vU*2.-1.); gl_FragColor = vec4(vTint.rgb, vTint.a*smoothstep(1.,.15,r));`,
   halo: `float r = length(vU*2.-1.); gl_FragColor = vec4(vTint.rgb, vTint.a*pow(max(1.-r,0.),2.2));`,
+  // a bolt: white at the heart, the caster's colour round it, a dark rim so it stands out on pale stone; a > 1 burns orange inside
+  orb: `float r = length(vU*2.-1.), hot = step(1.5, vTint.a); vec3 heart = mix(vec3(1.), vec3(1.,.86,.4), hot), mid = mix(mix(vTint.rgb, vec3(1.), .35), vec3(1.,.5,.1), hot); vec3 c = mix(heart, mid, smoothstep(.12,.36,r)); c = mix(c, vTint.rgb, smoothstep(.34,.52,r)); c = mix(c, vTint.rgb*.35, smoothstep(.54,.64,r)); gl_FragColor = vec4(c, (1.-smoothstep(.64,.7,r)) + .35*step(.64,r)*pow(max(1.-r,0.)/.36,1.5));`,
   spark: `vec2 q = vU*2.-1.; gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), max(1.-abs(q.x)*2.,0.)*.8), vTint.a*max(1.-abs(q.x),0.)*smoothstep(1.,.2,abs(q.y)));`,
   // vU.x runs along the cut, .y outwards; the bright edge is where the blade is now
   sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); if (k > .5) { float e = max(smoothstep(.93,.99,vU.y), max(smoothstep(.03,.0,vU.x), smoothstep(.97,1.,vU.x))); a = (.5+.5*e)*smoothstep(0.,.3,p); } gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), k > .5 ? 0. : .55*tail), a*.8);`,
@@ -152,7 +154,7 @@ export function createPaint(scene) {
   out.flag.backFaceCulling = false;
   for (const [k, body] of Object.entries(GLOW)) {
     const m = (out[k] = make(`bmGlow_${k}`, GLOW_V, `precision highp float; varying vec2 vU; varying vec4 vTint; void main(){ ${body} }`, ["position", "uv", "tint"], []));
-    m.backFaceCulling = false; m.needAlphaBlending = () => true; m.disableDepthWrite = true; m.alphaMode = k === "blob" || k === "ring" || k === "sweep" ? BABYLON.Constants.ALPHA_COMBINE : BABYLON.Constants.ALPHA_ADD;
+    m.backFaceCulling = false; m.needAlphaBlending = () => true; m.disableDepthWrite = true; m.alphaMode = k === "blob" || k === "ring" || k === "sweep" || k === "orb" ? BABYLON.Constants.ALPHA_COMBINE : BABYLON.Constants.ALPHA_ADD;
   }
   const screen = new BABYLON.Vector2(1, 1), hero = new BABYLON.Vector3(0, 0, 0);
   out.frame = (time, camera, engine, hx, hz, open) => {

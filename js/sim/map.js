@@ -8,6 +8,9 @@
  *
  * THE ARENA is a true circle, not tiles: a ring wall with gates, tested in polar coordinates (hit(), blocked()).
  *
+ * COVER is what stands on the arena's floor: a line between two points (or one point: a pillar) with a thickness, round
+ * at the ends. It stops a knight, a bolt and a look alike, and like the ring it is exact, not tiles.
+ *
  * THE SUNKEN MINT is point symmetric. Only the western half is written down; the eastern half is the same half turned
  * 180 degrees, so neither side can be given a shorter road by accident.
  */
@@ -15,6 +18,14 @@ import { sin, cos, atan2, asin, hypot } from "./trig.js";
 import { TILE, KNIGHT } from "../config.js";
 
 const C = 19, R = 13; // cells; the arena sits on the middle one, (9, 6)
+// What is left of two inner rings, [x0, z0, x1, z1, half its thickness] in metres. Each gate has a wall before it, so you
+// come in unseen and choose a side; the sun itself stays open.
+const COVER = [
+  [-8.27, -3.01, -8.27, 3.01, 0.5], // before the king's gate
+  [-6.74, 5.66, -3.01, 8.27, 0.5], // before the north-west gate
+  [-3.01, -8.27, -6.74, -5.66, 0.5], // before the south-west gate
+  [-3.95, 1.44, -1.02, 4.08, 0.5], // and one arc of the heart
+];
 const HALF = {
   rooms: [[0, 5, 1, 7]],
   passages: [
@@ -41,7 +52,8 @@ const HALF = {
     [[3, 10], [4, 10], [4, 9]],
   ],
   spawns: [[0, 5], [0, 7], [1, 5], [1, 7], [0, 6], [1, 6], [1, 9], [1, 3]], // the last two are the way back in when the courtyard is watched
-  stands: [["shield", 2, 4], ["axe", 0, 0], ["sword", 4, 3], ["mace", 2, 10], ["shield", 4, 11], ["axe", 6, 1]],
+  stands: [["shield", 2, 4], ["axe", 0, 0], ["sword", 4, 3], ["mace", 2, 10], ["shield", 4, 11], ["axe", 6, 1], ["ember", 5, 4], ["ember", 5, 10]],
+  cover: COVER,
 };
 const turn = ([i, j]) => [C - 1 - i, R - 1 - j];
 
@@ -54,6 +66,7 @@ export const SUNKEN_MINT = {
   passages: [...HALF.passages, ...HALF.passages.map((p) => p.map(turn))],
   arena: { r: 14, th: 1.2, gates: [[9 - 4, 6, 2.5], [9 - 2, 3, 1.75], [9 - 2, 9, 1.75], [9 + 4, 6, 2.5], [9 + 2, 9, 1.75], [9 + 2, 3, 1.75]] },
   spawns: [HALF.spawns, HALF.spawns.map(turn)],
+  cover: [...HALF.cover, ...HALF.cover.map(([a, b, c, d, r]) => [-a, -b, -c, -d, r])],
   stands: [...HALF.stands, ...HALF.stands.map(([k, i, j]) => [k, ...turn([i, j])])],
 };
 
@@ -84,15 +97,27 @@ export function build(spec) {
     halfW: (w * TILE) / 2, halfH: (h * TILE) / 2,
     spawns: spec.spawns.map((list) => list.map((c) => { const p = cell(c); return { ...p, yaw: atan2(-p.x, -p.z) }; })),
     stands: spec.stands.map(([kind, i, j], id) => ({ id, kind, ...cell([i, j]) })),
+    // u: along it, long: half its length, x z: its middle
+    cover: spec.cover.map(([a, b, c, d, rad]) => { const l = hypot(c - a, d - b); return { x: (a + c) / 2, z: (b + d) / 2, long: l / 2, ux: l ? (c - a) / l : 1, uz: l ? (d - b) / l : 0, r: rad }; }),
   };
   map.tx = (x) => Math.floor(x / TILE + w / 2);
   map.ty = (z) => Math.floor(h / 2 - z / TILE);
   map.at = (tx, ty) => tx < 0 || ty < 0 || tx >= w || ty >= h || solid[ty * w + tx] === 1;
   const inGate = (a) => gates.some((g) => Math.abs(wrap(a - g.a)) < g.half);
   map.inGate = inGate;
-  map.blocked = (x, z) => { if (map.at(map.tx(x), map.ty(z))) return true; const d = hypot(x, z); return d > r && d < r + th && !inGate(atan2(x, z)); };
+  /** from the nearest point of a cover's spine to (x, z) */
+  const off = (c, x, z) => { const dx = x - c.x, dz = z - c.z, s = Math.max(-c.long, Math.min(c.long, dx * c.ux + dz * c.uz)); return [dx - c.ux * s, dz - c.uz * s]; };
+  /** how far along a ray one piece of cover is met: either long side, or the round of either end */
+  function meets(c, x, z, dx, dz, far) {
+    const px = x - c.x, pz = z - c.z, v = pz * c.ux - px * c.uz, dv = dz * c.ux - dx * c.uz, u = px * c.ux + pz * c.uz, du = dx * c.ux + dz * c.uz;
+    if (c.long && Math.abs(v) >= c.r && v * dv < 0) { const t = (Math.abs(v) - c.r) / Math.abs(dv); if (t < far && Math.abs(u + du * t) <= c.long) far = t; }
+    for (const s of c.long ? [-c.long, c.long] : [0]) { const b = (u - s) * du + v * dv, o = b * b - (u - s) * (u - s) - v * v + c.r * c.r; if (o > 0 && b < 0) { const t = -b - Math.sqrt(o); if (t >= 0 && t < far) far = t; } }
+    return far;
+  }
+  map.blocked = (x, z) => { if (map.at(map.tx(x), map.ty(z)) || map.cover.some((c) => hypot(...off(c, x, z)) < c.r)) return true; const d = hypot(x, z); return d > r && d < r + th && !inGate(atan2(x, z)); };
   /** how far a ray gets before stone, `far` at most: from tile edge to tile edge, then the two stretches inside the ring wall, felt along for a gate */
   map.ray = (x, z, dx, dz, far) => {
+    for (const c of map.cover) far = meets(c, x, z, dx, dz, far);
     let tx = map.tx(x), ty = map.ty(z), t = 0; const sx = dx > 0 ? 1 : -1, sy = dz > 0 ? -1 : 1, ix = dx ? Math.abs(TILE / dx) : 1e9, iy = dz ? Math.abs(TILE / dz) : 1e9;
     let nx = dx ? (X(tx + (dx > 0 ? 1 : 0)) - x) / dx : 1e9, ny = dz ? (Z(ty + (dz > 0 ? 0 : 1)) - z) / dz : 1e9;
     while (t < far) { if (nx < ny) (t = nx), (nx += ix), (tx += sx); else (t = ny), (ny += iy), (ty += sy); if (t < far && map.at(tx, ty)) { far = t; break; } }
@@ -107,6 +132,7 @@ export function build(spec) {
   map.walk = (ax, az, bx, bz) => { const d = hypot(bx - ax, bz - az) || 1, sx = ((bz - az) / d) * 0.48, sz = (-(bx - ax) / d) * 0.48; return map.clear(ax + sx, az + sz, bx + sx, bz + sz) && map.clear(ax - sx, az - sz, bx - sx, bz - sz); };
   /** push a circle out of the stone, in place */
   map.hit = (p, rad) => {
+    for (const c of map.cover) { const [dx, dz] = off(c, p.x, p.z), d = hypot(dx, dz), o = c.r + rad - d; if (o > 0 && d > 1e-6) (p.x += (dx / d) * o), (p.z += (dz / d) * o); }
     const x0 = map.tx(p.x - rad), x1 = map.tx(p.x + rad), y0 = map.ty(p.z + rad), y1 = map.ty(p.z - rad);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       if (!map.at(tx, ty)) continue;

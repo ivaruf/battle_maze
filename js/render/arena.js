@@ -66,6 +66,22 @@ export function createArena(scene, paint, map) {
     }
   }
 
+  /* ---------- what is left of the inner rings: cut stone under the same cap, round at the ends, coming down ---------- */
+  for (const c of map.cover) {
+    const N = 7, out = (rad) => { const P = []; for (const s of [1, -1]) for (let i = 0; i <= N; i++) { const a = (i / N - 0.5) * Math.PI, u = s * (c.long + Math.cos(a) * rad), v = s * Math.sin(a) * rad; P.push([c.x + c.ux * u - c.uz * v, c.z + c.uz * u + c.ux * v]); } return P; };
+    const at = (P, y) => P.map(([x, z]) => [x, y, z]), wall = out(c.r), lipO = out(c.r + OUT), lipI = out(c.r + OUT - 0.1), mid = [c.x, H / 2, c.z], y1 = H - CAP; let run = 0;
+    wall.forEach((p, i) => { const j = (i + 1) % wall.length, q = wall[j], l = Math.hypot(q[0] - p[0], q[1] - p[1]), f = (P, o) => stone.face(P, mid, o);
+      const A = lipO[i], B = lipO[j], a = lipI[i], b = lipI[j];
+      f([[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]], { c: C.stone, kind: 1, uv2: [[run, 0], [run + l, 0], [run + l, y1], [run, y1]] }); run += l;
+      f([[A[0], y1, A[1]], [B[0], y1, B[1]], [B[0], H - 0.1, B[1]], [A[0], H - 0.1, A[1]]], { c: C.mintEdge }); f([[A[0], H - 0.1, A[1]], [B[0], H - 0.1, B[1]], [b[0], H, b[1]], [a[0], H, a[1]]], { c: [0.52, 0.74, 0.64] }); });
+    stone.face(at(lipI, H), mid, { c: C.mint, kind: 2, uv2: lipI });
+    const yaw = Math.atan2(c.ux, c.uz), end = (s, d) => [c.x + c.ux * s * d, c.z + c.uz * s * d]; // a brass band near each end, a key on the faces, and what has fallen off lying about
+    for (const s of [1, -1]) { const [x, z] = end(s, c.long - 0.15); trim.placed(x, 0, z, yaw, () => { trim.box(0, H + 0.02, 0, c.r * 2 + 0.34, 0.2, 0.42, { c: C.brass, metal: 0.75, cut: 0.06 }); for (const q of [1, -1]) trim.box(q * (c.r + 0.06), H - 0.55, 0, 0.12, 1, 0.34, { c: C.brass, metal: 0.7 }); }); }
+    for (const s of [1, -1]) meander(trim, c.x + c.uz * s * (c.r + 0.02), 1.02, c.z - c.ux * s * (c.r + 0.02), Math.atan2(c.uz * s, -c.ux * s));
+    for (let i = 0; i < 9; i++) { const s = rng() < 0.5 ? -1 : 1, u = (rng() - 0.5) * 2 * c.long, v = s * (c.r + 0.1 + rng() * 0.22), k = 0.07 + rng() * 0.13; trim.placed(c.x + c.ux * u + c.uz * v, k * 0.4, c.z + c.uz * u - c.ux * v, rng() * 6, () => trim.box(0, 0, 0, k * 2, k * 1.3, k * 1.5, { c: rng() < 0.4 ? C.mint : [0.2, 0.34, 0.4], cut: k * 0.3 })); }
+    for (let i = 0; i < 3; i++) { const u = (rng() - 0.5) * 1.6 * c.long; bush(trim, c.x + c.ux * u, H, c.z + c.uz * u, rng); } ivy(trim, c.x + c.ux * c.long * 0.3, c.z + c.uz * c.long * 0.3 - c.r * Math.hypot(1, c.uz / (Math.abs(c.ux) + 0.3)) - 0.02, rng, 1.2);
+  }
+
   /* ---------- the island ---------- */
   for (let k = 0; k < 190; k++) {
     const along = rng() * (map.halfW + map.halfH) * 4; let x, z; const W = map.halfW, D = map.halfH;
@@ -96,8 +112,9 @@ export function createArena(scene, paint, map) {
   });
 
   /* ---------- the floor, the light on it, and the sea ---------- */
-  const floor = BABYLON.MeshBuilder.CreateGround("floor", { width: map.halfW * 2, height: map.halfH * 2 }, scene); floor.material = paint.floor; floor.isPickable = false;
-  const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 420, height: 420 }, scene); sea.position.y = -2.6; sea.material = paint.sea; sea.isPickable = false;
+  // in tiles: one renderer (SwiftShader) lost or misplaced half of a floor made of two huge triangles
+  const floor = BABYLON.MeshBuilder.CreateGround("floor", { width: map.halfW * 2, height: map.halfH * 2, subdivisions: 16 }, scene); floor.material = paint.floor; floor.isPickable = false;
+  const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 420, height: 420, subdivisions: 16 }, scene); sea.position.y = -2.6; sea.material = paint.sea; sea.isPickable = false;
   const half = new BABYLON.Vector2(map.halfW, map.halfH); paint.floor.setVector2("half_", half); paint.sea.setVector2("half_", half); paint.floor.setVector2("ring", new BABYLON.Vector2(map.r, map.th));
   paint.floor.setTexture("baked", bakeLight(scene, map)); paint.floor.setTexture("sunmap", paintSun(scene));
   const sight = createSight(scene, map); for (const m of [paint.floor, paint.stone, paint.solid]) m.setTexture("sight", sight.tex), m.setVector2("half_", half);
@@ -121,6 +138,7 @@ function bakeLight(scene, map) {
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.at(x, y)) g.fillRect(px(map.X(x) + dx) - grow, pz(map.Z(y) + dz) - grow, T * k + grow * 2, T * k + grow * 2);
     g.lineWidth = map.th * k + grow * 2; const s = [...map.gates].sort((a, b) => ((a.a + TAU) % TAU) - ((b.a + TAU) % TAU));
     s.forEach((q, i) => { const n = s[(i + 1) % s.length], a = q.a + q.half; let b = n.a - n.half; while (b < a) b += TAU; g.beginPath(); g.arc(px(dx), pz(dz), (map.r + map.th / 2) * k, a - Math.PI / 2, b - Math.PI / 2); g.stroke(); });
+    g.lineCap = "round"; for (const c of map.cover) { g.lineWidth = c.r * 2 * k + grow * 2; g.beginPath(); for (const e of [-1, 1]) g.lineTo(px(c.x + c.ux * c.long * e + dx), pz(c.z + c.uz * c.long * e + dz)); g.stroke(); }
   };
   g.fillStyle = g.strokeStyle = "rgba(0,0,0,.16)"; for (const q of [13, 8, 4]) walls(0, 0, q);
   g.fillStyle = g.strokeStyle = "#1c1c1c"; for (let i = 0; i <= 14; i++) walls((-SUN[0] * len * i) / 14, (-SUN[2] * len * i) / 14, 0);

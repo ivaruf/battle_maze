@@ -8,11 +8,14 @@
  * with, and only then are they all applied, so two knights can fell each other. Two hands on one stand: the nearer
  * takes it, and an exact tie takes nothing this tick.
  *
+ * BOLTS from a staff are things in the world (w.bolts), so everyone can see one coming, step aside, take it on a guard,
+ * or with a perfect guard send it back to whoever cast it.
+ *
  * Every event has an id and a tick, and is said once. A drawn swing is only a swing; "hit", "defeat" and "end" are the
  * confirmed ones.
  */
 import { sin, cos, atan2, asin, hypot, decay } from "./trig.js";
-import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS } from "../config.js";
+import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS, ROLES } from "../config.js";
 import { createRng } from "./rng.js";
 
 const TAU = Math.PI * 2;
@@ -22,10 +25,10 @@ const num = (v) => (Number.isFinite(v) ? v : 0);
 
 export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countdown = MATCH.countdown }) {
   const rng = createRng(seed), w = {
-    map, seed, tick: 0, phase: "countdown", left: ticks, countdown, eventId: 0, events: [], result: null,
+    map, seed, tick: 0, phase: "countdown", left: ticks, countdown, eventId: 0, events: [], result: null, bolts: [], boltId: 0,
     score: map.spawns.map(() => 0),
     knights: roster.map((r, id) => ({
-      id, team: r.team, name: r.name, bot: r.bot ?? null, x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, yaw: 0, alive: false, hp: 0, guard: 0,
+      id, team: r.team, bot: r.bot ?? null, role: r.role ?? "knight", max: ROLES[r.role ?? "knight"].hp, x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, yaw: 0, alive: false, hp: 0, guard: 0,
       weapon: "sword", shield: false, state: "none", t: 0, wind: 0, held: false, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, dealt: [],
     })),
     stands: map.stands.map((s) => ({ ...s, back: 0 })),
@@ -40,7 +43,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
       const foe = Math.min(22, ...foes.map((o) => hypot(o.x - s.x, o.z - s.z))), crowd = w.knights.some((o) => o.alive && hypot(o.x - s.x, o.z - s.z) < 1.4) ? 12 : 0;
       const v = foe - crowd - (i > 5 ? 4 : 0) + rng() * 2; if (v > bs) (bs = v), (best = s);
     });
-    Object.assign(k, { x: best.x, z: best.z, px: best.x, pz: best.z, vx: 0, vz: 0, yaw: best.yaw, alive: true, hp: KNIGHT.hp, guard: KNIGHT.guard, weapon: "sword", shield: false, state: "none", t: 0, hits: [], buffer: 0, up: 0, quiet: 999, safe: first ? 0 : KNIGHT.safe, dealt: [] });
+    Object.assign(k, { x: best.x, z: best.z, px: best.x, pz: best.z, vx: 0, vz: 0, yaw: best.yaw, alive: true, hp: k.max, guard: KNIGHT.guard, weapon: ROLES[k.role].weapon, shield: false, state: "none", t: 0, hits: [], buffer: 0, up: 0, quiet: 999, safe: first ? 0 : KNIGHT.safe, dealt: [] });
     say("spawn", { who: k.id, x: k.x, z: k.z });
   }
   for (const k of w.knights) spawn(k, true);
@@ -49,6 +52,11 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
   /** is `k` covered against a blow coming from (x, z)? */
   const covered = (k, x, z) => k.up >= KNIGHT.raise && Math.abs(wrap(atan2(x - k.x, z - k.z) - k.yaw)) < (k.shield ? GUARD_ARC.shield : GUARD_ARC.bare) / 2;
 
+  function loose(k, W) {
+    const b = { id: w.boltId++, who: k.id, team: k.team, weapon: k.weapon, x: k.x, z: k.z, px: k.x, pz: k.z, dx: sin(k.yaw), dz: cos(k.yaw), v: W.speed, left: W.range, done: false };
+    w.bolts.push(b); say("cast", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw });
+  }
+
   function act(k, i) {
     k.quiet++;
     if (k.safe > 0) k.safe--;
@@ -56,7 +64,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     const W = WEAPONS[k.weapon], turn = k.state === "none" ? 1 : W.turn;
     if (Number.isFinite(i.aim)) { const d = wrap(i.aim - k.yaw), m = KNIGHT.turn * DT * turn; k.yaw = wrap(k.yaw + Math.max(-m, Math.min(m, d))); }
     if (k.state !== "none" && --k.t <= 0) {
-      if (k.state === "windup") { set(k, "active", W.active); k.hits = []; k.vx += sin(k.yaw) * W.lunge; k.vz += cos(k.yaw) * W.lunge; }
+      if (k.state === "windup") { set(k, "active", W.active); k.hits = []; if (W.speed) loose(k, W); else k.vx += sin(k.yaw) * W.lunge, k.vz += cos(k.yaw) * W.lunge; }
       else if (k.state === "active") set(k, "recover", W.recover);
       else set(k, "none", 0);
     }
@@ -66,9 +74,9 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     if (k.state === "none" && k.buffer > 0) { k.buffer = 0; k.up = 0; k.safe = 0; k.wind = W.windup + (SKILLS[k.bot]?.tell ?? 0); set(k, "windup", k.wind); say("swing", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw }); }
     k.up = k.state === "none" && i.guard && k.guard > 0 ? k.up + 1 : 0;
     if (k.quiet > KNIGHT.guardWait && !k.up) k.guard = Math.min(KNIGHT.guard, k.guard + KNIGHT.guardBack * DT);
-    if (k.quiet > KNIGHT.healWait) k.hp = Math.min(KNIGHT.hp, k.hp + KNIGHT.heal * DT);
+    if (k.quiet > KNIGHT.healWait) k.hp = Math.min(k.max, k.hp + KNIGHT.heal * DT);
     let mx = num(i.mx), mz = num(i.mz); const l = hypot(mx, mz); if (l > 1) (mx /= l), (mz /= l);
-    const v = KNIGHT.speed * (k.up ? SLOW.guard : SLOW[k.state] ?? 1), e = 1 - decay(KNIGHT.accel * DT);
+    const v = KNIGHT.speed * ROLES[k.role].speed * (k.up ? SLOW.guard : SLOW[k.state] ?? 1), e = 1 - decay(KNIGHT.accel * DT);
     k.vx += (mx * v - k.vx) * e; k.vz += (mz * v - k.vz) * e;
     k.x += k.vx * DT; k.z += k.vz * DT;
   }
@@ -83,42 +91,73 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     K.forEach((k, i) => { if (!k.alive) return; k.x += push[i][0]; k.z += push[i][1]; map.hit(k, KNIGHT.r); });
   }
 
+  /** every bolt a tick further: to stone, to the end of its reach, or to whoever it meets first */
+  function fly(found) {
+    w.bolts = w.bolts.filter((b) => !b.done);
+    for (const b of w.bolts) {
+      const W = WEAPONS[b.weapon], step = Math.min(b.left, b.v * DT); let far = map.ray(b.x, b.z, b.dx, b.dz, step), met = [];
+      const stone = far < step;
+      for (const o of w.knights) {
+        if (!o.alive || o.team === b.team || o.safe > 0) continue;
+        const rx = o.x - b.x, rz = o.z - b.z, along = rx * b.dx + rz * b.dz, side = Math.abs(rx * b.dz - rz * b.dx), R = KNIGHT.r + W.size; if (side >= R) continue;
+        const half = Math.sqrt(R * R - side * side); if (along + half < 0) continue; const t = Math.max(0, along - half);
+        if (t < far - 1e-9) (far = t), (met = [o]); else if (met.length && t - far <= 1e-9) met.push(o);
+      }
+      b.px = b.x; b.pz = b.z; b.x += b.dx * far; b.z += b.dz * far; b.left -= far;
+      const k = w.knights[b.who]; for (const o of met) found.push({ k, o, W, b, damage: W.damage, ux: b.dx, uz: b.dz, block: covered(o, o.x - b.dx, o.z - b.dz) });
+      if (!met.length && (stone || b.left <= 1e-9)) { b.done = true; if (stone || W.blast) spend(b, found, null); }
+    }
+  }
+  /** a bolt ends here. One with a blast reaches further, but not round stone */
+  function spend(b, found, but) {
+    const W = WEAPONS[b.weapon], x = b.x - b.dx * 0.05, z = b.z - b.dz * 0.05; b.done = true; say("burst", { who: b.who, weapon: b.weapon, x, z, yaw: atan2(b.dx, b.dz) }); if (!W.blast) return;
+    for (const o of w.knights) {
+      const dx = o.x - x, dz = o.z - z, d = hypot(dx, dz); if (o === but || !o.alive || o.team === b.team || o.safe > 0 || d > W.blast.r + KNIGHT.r || !map.clear(x, z, o.x, o.z)) continue;
+      found.push({ k: w.knights[b.who], o, W, b, splash: true, damage: W.blast.damage, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, x, z) });
+    }
+  }
+
   function blows() {
-    const found = [];
+    const found = []; fly(found);
     for (const k of w.knights) {
       if (!k.alive || k.state !== "active") continue;
-      const W = WEAPONS[k.weapon];
+      const W = WEAPONS[k.weapon]; if (W.speed) continue;
       for (const o of w.knights) {
         if (!o.alive || o.team === k.team || o.safe > 0 || k.hits.includes(o.id)) continue;
         const dx = o.x - k.x, dz = o.z - k.z, d = hypot(dx, dz); if (d > W.reach + KNIGHT.r) continue;
         const slack = asin(Math.min(1, KNIGHT.r / Math.max(d, KNIGHT.r)));
         if (Math.abs(wrap(atan2(dx, dz) - k.yaw)) > W.arc / 2 + slack || !map.clear(k.x, k.z, o.x, o.z)) continue;
-        k.hits.push(o.id); found.push({ k, o, W, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, k.x, k.z) });
+        k.hits.push(o.id); found.push({ k, o, W, damage: W.damage, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, k.x, k.z) });
       }
     }
     const felled = new Map();
-    for (const { k, o, W, ux, uz, block } of found) {
-      const at = { who: k.id, whom: o.id, weapon: k.weapon, x: o.x - ux * 0.45, z: o.z - uz * 0.45, yaw: k.yaw };
+    for (const { k, o, W, b, damage, splash, ux, uz, block } of found) { // a blast adds to the list while it is read
+      const at = { who: k.id, whom: o.id, weapon: b ? b.weapon : k.weapon, x: o.x - ux * 0.45, z: o.z - uz * 0.45, yaw: b ? atan2(ux, uz) : k.yaw };
       o.quiet = 0; k.quiet = Math.min(k.quiet, KNIGHT.guardWait);
-      if (block && !o.bot && o.up <= KNIGHT.parry) { // perfect: it costs nothing and throws the attacker open. Bots never do it; it would be unfair in their hands
+      if (b && !splash && block && !o.bot && o.up <= KNIGHT.parry) { // a perfect guard sends a bolt home, a little faster
+        const dx = k.x - o.x, dz = k.z - o.z, d = hypot(dx, dz), back = k.alive && d > 1e-6; o.guard = Math.min(KNIGHT.guard, o.guard + 25);
+        Object.assign(b, { who: o.id, team: o.team, x: o.x, z: o.z, dx: back ? dx / d : -b.dx, dz: back ? dz / d : -b.dz, v: b.v * 1.25, left: W.range }); say("parry", { ...at, back: true }); continue;
+      }
+      if (b && !splash && !b.done) spend(b, found, o);
+      if (block && !b && !o.bot && o.up <= KNIGHT.parry) { // perfect: it costs nothing and throws the attacker open. Bots never do it; it would be unfair in their hands
         o.guard = Math.min(KNIGHT.guard, o.guard + 25); k.vx -= ux * 9; k.vz -= uz * 9; k.up = 0; k.buffer = 0; set(k, "stagger", KNIGHT.parried); say("parry", at); continue;
       }
       if (block) {
-        o.guard -= W.guard * (o.shield ? 1 : BARE_GUARD); o.vx += ux * W.push * 0.5; o.vz += uz * W.push * 0.5; k.vx -= ux * 5; k.vz -= uz * 5;
+        o.guard -= W.guard * (o.shield ? 1 : BARE_GUARD); o.vx += ux * W.push * 0.5; o.vz += uz * W.push * 0.5; if (!b) (k.vx -= ux * 5), (k.vz -= uz * 5);
         if (o.guard <= 0) { o.guard = 0; o.up = 0; set(o, "stagger", KNIGHT.stagger); say("break", at); } else say("block", { ...at, guard: Math.round(o.guard), shield: o.shield });
         continue;
       }
-      o.hp -= W.damage; o.vx += ux * W.push; o.vz += uz * W.push; o.dealt.push({ who: k.id, tick: w.tick, damage: W.damage });
-      if (o.state !== "stagger" && !(o.state === "active") && !(WEAPONS[o.weapon].windup > 8 && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
-      say("hit", { ...at, damage: W.damage, hp: Math.max(0, Math.round(o.hp)) });
-      if (o.hp <= 0) felled.set(o, [...(felled.get(o) ?? []), { k, damage: W.damage }]);
+      o.hp -= damage; o.vx += ux * W.push; o.vz += uz * W.push; o.dealt.push({ who: k.id, tick: w.tick, damage });
+      if (o.state !== "stagger" && !(o.state === "active") && !(WEAPONS[o.weapon].windup > 8 && !WEAPONS[o.weapon].speed && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
+      say("hit", { ...at, damage, hp: Math.max(0, Math.round(o.hp)) });
+      if (o.hp <= 0) felled.set(o, [...(felled.get(o) ?? []), { k, damage, weapon: at.weapon }]);
     }
     for (const [o, by] of felled) { // the heaviest blow of the tick fells; equals share it, and a team scores once
-      const top = Math.max(...by.map((b) => b.damage)), who = by.filter((b) => b.damage === top).map((b) => b.k);
+      const top = Math.max(...by.map((b) => b.damage)), who = [...new Set(by.filter((b) => b.damage === top).map((b) => b.k))];
       o.alive = false; o.back = KNIGHT.back; o.falls++; set(o, "none", 0); o.up = 0;
       for (const k of who) k.kills++;
       for (const t of new Set(who.map((k) => k.team))) w.score[t]++;
-      say("defeat", { whom: o.id, by: who.map((k) => k.id), weapon: who[0].weapon, x: o.x, z: o.z, score: [...w.score] });
+      say("defeat", { whom: o.id, by: who.map((k) => k.id), weapon: by.find((b) => b.k === who[0]).weapon, x: o.x, z: o.z, score: [...w.score] });
     }
   }
 
@@ -136,10 +175,11 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
       best.guard = KNIGHT.guard; s.back = STAND.back; say("take", { who: best.id, stand: s.id, kind: s.kind, x: s.x, z: s.z });
     }
   }
+  w.wants = (k, kind) => ROLES[k.role].finds.includes(kind) && !(kind === "shield" ? k.shield : k.weapon === kind);
   /** the stand this knight would take from now, if any: near enough, filled, and something they are not already holding */
   w.offer = (k) => {
     let best = null, bd = STAND.reach;
-    for (const s of w.stands) { if (s.back > 0 || (s.kind === "shield" ? k.shield : k.weapon === s.kind)) continue; const d = hypot(k.x - s.x, k.z - s.z); if (d < bd) (bd = d), (best = s); }
+    for (const s of w.stands) { if (s.back > 0 || !w.wants(k, s.kind)) continue; const d = hypot(k.x - s.x, k.z - s.z); if (d < bd) (bd = d), (best = s); }
     return best;
   };
 
@@ -163,6 +203,6 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     return w.events;
   };
   /** a fingerprint of everything that matters, for replays */
-  w.hash = () => { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ (Math.round(v * 1e4) | 0), 16777619); }; for (const k of w.knights) [k.x, k.z, k.yaw, k.hp, k.guard, k.t, k.kills, k.falls].forEach(add); w.score.forEach(add); add(w.eventId); return (h >>> 0).toString(16); };
+  w.hash = () => { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ (Math.round(v * 1e4) | 0), 16777619); }; for (const k of w.knights) [k.x, k.z, k.yaw, k.hp, k.guard, k.t, k.kills, k.falls].forEach(add); for (const b of w.bolts) [b.x, b.z, b.who, b.left].forEach(add); w.score.forEach(add); add(w.eventId); return (h >>> 0).toString(16); };
   return w;
 }

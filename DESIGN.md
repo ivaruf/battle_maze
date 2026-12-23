@@ -8,6 +8,7 @@ you take the shortcut or go back for the shield?*
 | Step in the brief | State |
 | --- | --- |
 | 1. Conventions, 2. one duel, 3. one complete match | built: this checkpoint |
+| Roles (Ivar, 2026-12-23: tank, damage, healer) | the mage and the arena's cover are built; next the guardian, then the healer |
 | 4. Gold Rush, Hardcore Labyrinth, free-for-all, 3 to 8 teams, PvE, generated mazes | not started |
 | 5. Swarm baseline and trace format | only `battleMaze.trace()`; the format is to be settled with Astra |
 
@@ -39,6 +40,25 @@ you take the shortcut or go back for the shield?*
   (`gang`). Your own side is always Medium: the setting is about the opposition.
 - **Weight is a held breath**: 40 to 130 ms of near stillness when a blow of yours or on you lands. It slows the whole
   local match; over a network it has to become a pause in the drawing only.
+- **Roles are chosen before the match, and the maze makes them stronger** (v0.3.0). A knight finds weapons and shields, a
+  mage a fire staff. No role may be needed: each has a fair chance alone, or 2 v 2 is decided by who brought the healer.
+  Bots fill the sides with `MAGES(perTeam)` mages each, the player counted.
+- **Magic is slow and visible.** A bolt is a thing in the world with a speed: step aside, guard, or send it back with a
+  perfect guard. It passes over allies, stops at stone, and shoves whoever it hits, which is a mage's answer to a knight
+  up close. Earnest: a hood, a steel face guard and a staff, no pointed hat and no glowing eyes.
+- **Cover in the arena** (`COVER` in `map.js`): what is left of two inner rings. Each gate has a wall before it, so you
+  come in unseen and choose a side; the sun stays open. Exact shapes like the ring, one rule for feet, bolts and eyes.
+- **The floor is laid in tiles**, because SwiftShader lost half of one made of two triangles.
+
+## Numbers of v0.3.0 (2026-12-23), bots and a stand-in, no person
+
+- **K_visible with cover:** 8 fighters: median 3 of 7 (was 5), p95 6; 12 fighters: median 4 of 11 (was 9), p95 8. Inside
+  the arena the medians are 4 and 5. The worst case is still nearly everybody (7 of 7, 10 of 11).
+- **Bot mage against bot knight, alone:** Easy 59-63, Medium 66-53, Hard 57-32 defeats over 16 matches. In 4 v 4 a mage
+  makes 4.9 and suffers 3.1 a match, a knight 5.3 and 5.8.
+- **The stand-in, 2 v 2, 16 matches of 90 s:** knight Easy 50-15, Medium 55-45, Hard 40-74; mage 31-11, 24-27, 26-52. Its
+  own side wins 12 of 16 on Medium as a knight and 5 of 16 as a mage. It has no aim help, which a player does.
+- Side bias over 3,000 matches of 4 v 4: 1,344 to 1,378, 278 draws.
 
 ## Numbers (2026-12-23, v0.2.0), and what they are not
 

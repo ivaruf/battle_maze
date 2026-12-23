@@ -2,9 +2,9 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
-// v0.2.0  You see only what your knight sees; readable blows, perfect guards, fairer bots.
-const VERSION = "v0.2.0";
-const MEDIA_VERSION = "m2";
+// v0.3.0  Play as a mage; ruined walls to take cover behind in the arena.
+const VERSION = "v0.3.0";
+const MEDIA_VERSION = "m3";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
 const HEAVY = /\/(audio|vendor)\//; // fetched when first used, kept across releases

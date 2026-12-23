@@ -3,11 +3,13 @@
  * answers with the same intent a hand would send. It never reads another knight's intent, and it reacts late: SKILLS'
  * `react` ticks after a wind-up begins, not on it. Against one knight they take turns (SKILLS' `gang`).
  *
+ * A mage keeps its distance and shoots; the others step aside from a bolt or take it on a guard, late like everything.
+ *
  * What it wants, in order: finish the fight in front of it, back off when nearly beaten, fetch something from a stand on
  * the way, and otherwise go to the middle, because that is where the others are.
  */
 import { sin, cos, atan2, hypot } from "./trig.js";
-import { SKILLS, WEAPONS, KNIGHT } from "../config.js";
+import { SKILLS, WEAPONS, KNIGHT, HZ } from "../config.js";
 import { createRng } from "./rng.js";
 import { wrap } from "./world.js";
 
@@ -19,12 +21,12 @@ export function createBots(world, seed) {
   function plan(k, m, S) { // once per life: which road, and is there something to pick up on it?
     m.life = k.falls; m.gear = null; m.goal = null;
     if (m.rng() < S.gear) {
-      const near = world.stands.filter((s) => s.back === 0).map((s) => ({ s, d: map.field(map.near(s.x, s.z))[map.near(k.x, k.z)] })).filter((o) => o.d < 330).sort((a, b) => a.d - b.d);
+      const near = world.stands.filter((s) => s.back === 0 && world.wants(k, s.kind)).map((s) => ({ s, d: map.field(map.near(s.x, s.z))[map.near(k.x, k.z)] })).filter((o) => o.d < 330).sort((a, b) => a.d - b.d);
       if (near.length) m.gear = near[Math.min(near.length - 1, Math.floor(m.rng() * 3))].s;
     }
   }
   /** how many on k's side are already busy with o and closer to them */
-  const mates = (k, o) => { const d = hypot(o.x - k.x, o.z - k.z); let n = 0; for (const a of world.knights) if (a !== k && a.alive && a.team === k.team && minds[a.id]?.foe === o.id) { const q = hypot(o.x - a.x, o.z - a.z); if (q < d || (q === d && a.id < k.id)) n++; } return n; };
+  const mates = (k, o) => { const d = hypot(o.x - k.x, o.z - k.z); let n = 0; for (const a of world.knights) if (a !== k && a.alive && a.team === k.team && !WEAPONS[a.weapon].speed && minds[a.id]?.foe === o.id) { const q = hypot(o.x - a.x, o.z - a.z); if (q < d || (q === d && a.id < k.id)) n++; } return n; };
   /** a direction along the shortest road to a point, cutting corners where a knight fits */
   function road(k, m, x, z) {
     if (map.walk(k.x, k.z, x, z)) return [x - k.x, z - k.z];
@@ -44,22 +46,31 @@ export function createBots(world, seed) {
     if (m.life !== k.falls) plan(k, m, S);
     if (--m.look <= 0) { // who is in front of me? Looked up five times a second, each bot on its own beat
       m.look = 6; let best = null, bs = 1e9;
-      for (const o of world.knights) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o === world.knights[m.foe] ? 1.5 : 0) + (o.hp < 40 ? -1 : 0) + 2.5 * mates(k, o); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
+      for (const o of world.knights) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o === world.knights[m.foe] ? 1.5 : 0) + (o.hp < 40 ? -1 : 0) + (WEAPONS[k.weapon].speed ? 0 : 2.5 * mates(k, o)); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
+      const lost = m.foe === null ? null : world.knights[m.foe]; if (!best && lost?.alive) m.goal = { x: lost.x, z: lost.z }; // slipped behind something: look there
       m.foe = best ? best.id : null;
       m.off = (m.rng() - 0.5) * 2 * S.aim;
     }
     if (m.wait > 0) m.wait--;
     const o = m.foe === null ? null : world.knights[m.foe], W = WEAPONS[k.weapon];
     let mx = 0, mz = 0;
+    const shot = world.bolts.find((b) => { const x = k.x - b.x, z = k.z - b.z, along = x * b.dx + z * b.dz; return b.team !== k.team && along > 0 && along < 10 && Math.abs(x * b.dz - z * b.dx) < 1 && Math.abs(wrap(atan2(-x, -z) - k.yaw)) < 1.7; });
+    if (!shot) m.shot = 0; else if ((m.shot = (m.shot ?? 0) + 1) === 1) (m.duck = m.rng() < S.block), (m.ward = m.rng() < S.block * (k.shield ? 1 : 0.35));
     if (o?.alive) {
-      const dx = o.x - k.x, dz = o.z - k.z, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, reach = W.reach + KNIGHT.r * 0.7;
+      const dx = o.x - k.x, dz = o.z - k.z, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, reach = (W.reach ?? 0) + KNIGHT.r * 0.7;
       out.aim = atan2(dx, dz) + m.off;
-      const facesMe = Math.abs(wrap(atan2(-dx, -dz) - o.yaw)) < 1.1, danger = (o.state === "windup" || o.state === "active") && facesMe && d < WEAPONS[o.weapon].reach + 1.4;
+      const facesMe = Math.abs(wrap(atan2(-dx, -dz) - o.yaw)) < 1.1, danger = (o.state === "windup" || o.state === "active") && facesMe && d < (WEAPONS[o.weapon].reach ?? 0) + 1.4;
       if (danger) { if (m.saw++ === 0) m.block = m.rng() < S.block; } else m.saw = 0;
       const guarding = danger && m.block && m.saw > S.react && k.guard > 22;
       if (--m.swap <= 0) { m.swap = m.rng.int(18, 60); m.side = m.rng() < 0.5 ? -1 : 1; m.cover = m.rng() < S.block * (k.shield ? 1 : 0.4); }
       const open = o.state === "recover" || o.state === "stagger" || o.state === "flinch", weak = k.hp < 34 && o.hp > k.hp && !open, waits = !open && mates(k, o) >= S.gang;
       if (guarding) { out.guard = true; (mx = -ux * 0.3), (mz = -uz * 0.3); }
+      else if (W.speed) { // a mage: near enough to hit, too far to be hit
+        const away = d < 5 && map.ray(k.x, k.z, -ux, -uz, 1.4) < 1.4, along = away ? 0 : Math.max(-1, Math.min(1, (d - (weak ? 11 : 8)) * 0.6)), round = away ? 1 : 0.55, lead = (S.lead * d) / W.speed;
+        (mx = ux * along - uz * m.side * round), (mz = uz * along + ux * m.side * round); out.aim = atan2(dx + o.vx * lead, dz + o.vz * lead) + m.off * 0.6;
+        out.guard = m.cover && d < 3 && !open && k.guard > 30 && m.wait > 0;
+        if (k.state === "none" && !out.guard && m.wait <= 0 && d < W.range * 0.8 && Math.abs(wrap(out.aim - k.yaw)) < 0.2) { out.attack = true; m.wait = W.windup + W.recover + Math.round(1.4 * HZ) + m.rng.int(...S.pause); }
+      }
       else if (weak && m.rng() < 0.96) { (mx = -ux + -uz * m.side * 0.5), (mz = -uz + ux * m.side * 0.5); out.guard = d < 3 && k.guard > 30; }
       else {
         if (m.cover && m.wait > 3 && d < reach + 1.6 && k.guard > 40 && !open) out.guard = true; // between blows, behind the shield
@@ -68,10 +79,10 @@ export function createBots(world, seed) {
         const aimed = Math.abs(wrap(atan2(dx, dz) - k.yaw)) < W.arc / 2;
         if (!waits && k.state === "none" && aimed && d < reach * 0.92 && (m.wait <= 0 || open)) { out.attack = true; m.wait = m.rng.int(...S.pause) + (o.up && k.weapon !== "mace" ? 6 : 0); }
       }
-      if (d > 4 && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = road(k, m, o.x, o.z);
+      if (d > (W.speed ? 9 : 2.2) && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = road(k, m, o.x, o.z);
     } else {
       m.saw = 0;
-      if (m.gear && (m.gear.back > 0 || (m.gear.kind === "shield" ? k.shield : k.weapon === m.gear.kind))) m.gear = null;
+      if (m.gear && (m.gear.back > 0 || !world.wants(k, m.gear.kind))) m.gear = null;
       if (m.gear) { if (world.offer(k) === m.gear) out.take = true; [mx, mz] = road(k, m, m.gear.x, m.gear.z); }
       else {
         if (!m.goal || hypot(m.goal.x - k.x, m.goal.z - k.z) < 2.2 || m.stuck > 20) { const a = m.rng() * 6.283, r = 3 + m.rng() * 7.5; m.goal = { x: sin(a) * r, z: cos(a) * r }; m.stuck = 0; }
@@ -80,6 +91,10 @@ export function createBots(world, seed) {
       if (mx || mz) out.aim = atan2(mx, mz);
       const near = world.stands.find((s) => s.back === 0 && s.kind === "shield" && hypot(s.x - k.x, s.z - k.z) < 1.5); if (near && !k.shield && k.weapon !== "axe") out.take = true;
       m.stuck = hypot(k.x - k.px, k.z - k.pz) < 0.03 ? m.stuck + 1 : 0;
+    }
+    if (shot && m.shot > S.react && k.state === "none") {
+      if (m.ward && k.guard > 30) { out.guard = true; out.attack = false; out.aim = atan2(shot.x - k.x, shot.z - k.z); }
+      else if (m.duck) { const s = (k.x - shot.x) * shot.dz - (k.z - shot.z) * shot.dx < 0 ? -1 : 1; (mx = shot.dz * s), (mz = -shot.dx * s); }
     }
     const l = hypot(mx, mz) || 1; out.mx = mx / Math.max(1, l); out.mz = mz / Math.max(1, l); if (!o?.alive && l < 1) (out.mx = mx / l), (out.mz = mz / l);
     return out;

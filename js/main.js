@@ -23,14 +23,14 @@ const map = theMap(), level = savedLevel(), scene = createScene($("view"), map, 
 const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take") });
 const governor = createGovernor(level, (l) => scene.quality(l)), asked = parseInt(new URLSearchParams(location.search).get("seed"), 10);
 const load = (k, d, ok) => { try { const v = localStorage.getItem(`battle_maze.${k}.v1`); return ok(v) ? v : d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(`battle_maze.${k}.v1`, v); } catch { /* not remembered */ } };
-const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)) };
+const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), role: load("role", "knight", (v) => ["knight", "mage"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)) };
 
-let match, mine = null, mode = "title", paused = false, acc = 0, time = 0, record = [], endAt = 0, toastAt = 0, foe = null, seenBy = new Set(), names = [];
+let match, mine = null, mode = "title", paused = false, acc = 0, time = 0, record = [], endAt = 0, toastAt = 0, foe = null, shot = null, seenBy = new Set(), names = [];
 
 function begin(human) {
   const seed = Number.isFinite(asked) ? asked : (Math.random() * 2 ** 31) | 0;
-  match = createMatch({ seed, perTeam: human ? +pick.size : 5, skill: human ? pick.skill : "normal", humans: human ? [0] : [], ...(human ? {} : { ticks: 1e7, countdown: 1 }) });
-  mine = human ? 0 : null; record = []; acc = 0; foe = null; seenBy.clear(); stop = 0; names = match.world.knights.map((_, i) => NAMES[(i + (seed % 12) + 12) % 12]);
+  match = createMatch({ seed, perTeam: human ? +pick.size : 5, skill: human ? pick.skill : "normal", humans: human ? [0] : [], role: pick.role, ...(human ? {} : { ticks: 1e7, countdown: 1 }) });
+  mine = human ? 0 : null; record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; names = match.world.knights.map((_, i) => NAMES[(i + (seed % 12) + 12) % 12]);
   if (!human) for (let i = 0; i < 420; i++) match.step(); // the start screen opens on a fight already going
   scene.show(match.world); over.clear(); governor.hold(); endAt = 0;
 }
@@ -41,14 +41,16 @@ const live = () => mode === "play" && !paused;
 function say(text, kind = "") { const e = $("toast"); e.textContent = text; e.className = `on ${kind}`; toastAt = 1.7; }
 function handle(e) {
   if (mode === "play") record.push(e);
-  if (e.type !== "end" && e.type !== "start") scene.event(e, mine, mine === null || e.who === mine || e.whom === mine || (e.x !== undefined && seesPoint(map, me(), e.x, e.z)));
+  if (e.type !== "end" && e.type !== "start") scene.event(e, mine, mine === null || ((e.who === mine || e.whom === mine) && e.type !== "burst") || (e.x !== undefined && seesPoint(map, me(), e.x, e.z)));
   const at = e.x === undefined ? null : { x: e.x, z: e.z }, my = mine !== null && (e.who === mine || e.whom === mine || !!e.by?.includes(mine)), quiet = mode === "title" ? 0 : 1; if (!quiet) return;
   const hush = { at: my ? null : at, gain: my ? 1 : 0.8 };
-  if (e.type === "swing") audio.play(`swing-${e.weapon}`, { ...hush, gain: my ? 0.9 : 0.5 });
-  if (e.type === "hit") audio.play(e.weapon === "sword" ? "hit" : "hit-heavy", hush);
+  if (e.type === "swing") audio.play(e.weapon === "ember" ? "swing-staff" : `swing-${e.weapon}`, { ...hush, gain: my ? 0.9 : 0.5 });
+  if (e.type === "cast") audio.play("cast", hush);
+  if (e.type === "burst") audio.play(WEAPONS[e.weapon].blast ? "fire" : "bolt", { at, gain: 0.8 });
+  if (e.type === "hit") audio.play(WEAPONS[e.weapon].speed ? "bolt" : e.weapon === "sword" ? "hit" : "hit-heavy", hush);
   if (e.type === "block") audio.play("block", hush);
-  if (e.type === "parry") { audio.play("parry", hush); if (e.whom === mine) say(t("parried"), "good"); }
-  if (my && WEIGHT[e.type]) { stop = Math.max(stop, WEIGHT[e.type]); if (input.fingers) navigator.vibrate?.(e.whom === mine ? 30 : 15); }
+  if (e.type === "parry") { audio.play("parry", hush); if (e.whom === mine) say(t(e.back ? "returned" : "parried"), "good"); }
+  if (my && WEIGHT[e.type]) { stop = Math.max(stop, WEAPONS[e.weapon].speed && e.whom !== mine && e.type !== "defeat" ? 0.02 : WEIGHT[e.type]); if (input.fingers) navigator.vibrate?.(e.whom === mine ? 30 : 15); }
   if (e.type === "break") { audio.play("guard-break", hush); if (e.whom === mine) say(t("broken"), "bad"); else if (e.who === mine) say(t("broke"), "good"); }
   if (["hit", "block", "break", "parry"].includes(e.type) && me() && !my && !sees(match.world.knights[e.whom]) && Math.hypot(e.x - me().x, e.z - me().z) < 26) over.clash(e.x, e.z, 1);
   if (e.type === "take") { audio.play("take", hush); if (e.who === mine) { say(t("got", e.kind), "good"); paintGear(); } }
@@ -66,12 +68,14 @@ const sees = (k) => mine === null || k.id === mine || seenBy.has(k.id), spot = (
 // match, which only works while it runs here alone; over a network it must become a pause in the drawing only.
 const WEIGHT = { hit: 0.055, block: 0.04, parry: 0.13, break: 0.1, defeat: 0.12 }; let stop = 0;
 
-let beat = 0;
+const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); let beat = 0;
 function tick() {
   const w = match.world, m = me(); let hands = {};
   if (m) {
-    if (++beat % 3 === 0) { inSight(w, m, seenBy); foe = null; let bd = 5; for (const k of w.knights) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const d = Math.hypot(k.x - m.x, k.z - m.z) - (k.state === "windup" ? 1.5 : 0); if (d < bd) (bd = d), (foe = k); } }
-    hands = { [mine]: input.intent(input.aim(scene, m, foe)) }; audio.listen(m.x, m.z, map.clear);
+    shot = w.bolts.find((b) => { const x = m.x - b.x, z = m.z - b.z; return b.team !== m.team && x * b.dx + z * b.dz > 0 && Math.abs(x * b.dz - z * b.dx) < 1; }) ?? null;
+    if (++beat % 3 === 0) { inSight(w, m, seenBy); foe = null; const W = WEAPONS[m.weapon]; let bd = W.speed ? 15 : 5; const px = W.speed && !input.fingers ? input.pointer(scene, m) : null; for (const k of w.knights) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const l = Math.hypot(k.x - m.x, k.z - m.z), d = px === null ? l - (k.state === "windup" ? 1.5 : 0) : l > 15 ? 99 : turned(Math.atan2(k.x - m.x, k.z - m.z), px) * 20; if (d < bd) (bd = d), (foe = k); }
+      if (foe && W.speed) { const s = Math.hypot(foe.x - m.x, foe.z - m.z) / W.speed + (m.state === "windup" ? m.t : W.windup) * DT * 0.7; foe = { x: foe.x + foe.vx * s, z: foe.z + foe.vz * s, far: true }; } } // a bolt is helped to where they will be
+    hands = { [mine]: input.intent(input.aim(scene, m, foe, shot)) }; audio.listen(m.x, m.z, map.clear);
     if (w.phase === "countdown" && w.countdown % HZ === 0) { audio.play("tick"); }
     if (w.phase === "fight" && w.left <= 10 * HZ && w.left % HZ === 0) { audio.play("tick", { gain: 1.1 }); if (w.left === 10 * HZ) say(t("last"), "good"); }
   }
@@ -80,14 +84,15 @@ function tick() {
 }
 
 /* ---------- the HUD ---------- */
-const GLYPH = { sword: "M19 3 8.500 13.500M5.500 11.500l7 7M8.500 15.500 4 20", axe: "M6 21 15 6M12 4c4-2 8 1 8 6-3-1-6-1-9 0", mace: "M5 20 13 11M13 11a4.500 4.500 0 1 0 4-6.500 4.500 4.500 0 0 0-4 6.500M20 3l1-1M21 9h2M14 2l-1-1", shield: "M12 3 5 5.500v6c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500v-6Z" };
-function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[k]}"/></svg>${t(k)}</span>`; $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
+const GLYPH = { sword: "M19 3 8.500 13.500M5.500 11.500l7 7M8.500 15.500 4 20", axe: "M6 21 15 6M12 4c4-2 8 1 8 6-3-1-6-1-9 0", mace: "M5 20 13 11M13 11a4.500 4.500 0 1 0 4-6.500 4.500 4.500 0 0 0-4 6.500M20 3l1-1M21 9h2M14 2l-1-1", shield: "M12 3 5 5.500v6c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500v-6Z", staff: "M5 21 14.500 9.500M17.500 2.500l1.300 3.200 3.200 1.300-3.200 1.300-1.300 3.200-1.300-3.200L13 7l3.200-1.300Z", ember: "M5 21 12.500 12M16 2c.5 3 4.500 4 4.500 8a4.500 4.500 0 0 1-9 0c0-2 1.500-3 2-4.500 1 .5 1.500 1 1.500 2 1-1.500 1.500-3 1-5.500Z" }, SWORDS = $("attack").querySelector("path").getAttribute("d");
+const tip = () => t(`tip.${input.fingers ? "touch" : "keys"}${me()?.role === "mage" ? ".mage" : ""}`);
+function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[k]}"/></svg>${t(k)}</span>`; const mage = m.role === "mage", b = $("attack"); b.querySelector("path").setAttribute("d", mage ? GLYPH.staff : SWORDS); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
 let shownTime = -1, offered = null; const hp = document.querySelector("#me .hp"), gd = document.querySelector("#me .gd");
 function paintHud(dt) {
   if (toastAt > 0 && (toastAt -= dt) <= 0) $("toast").className = "";
   const w = match.world, m = me(); if (!m) return;
   const left = Math.ceil(w.left / HZ); if (left !== shownTime) { shownTime = left; $("clock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; $("clock").classList.toggle("last", left <= 10); }
-  hp.firstElementChild.style.scale = `${Math.max(0, m.hp) / KNIGHT.hp} 1`; gd.firstElementChild.style.scale = `${m.guard / KNIGHT.guard} 1`; hp.classList.toggle("low", m.hp < 35);
+  hp.firstElementChild.style.scale = `${Math.max(0, m.hp) / m.max} 1`; gd.firstElementChild.style.scale = `${m.guard / KNIGHT.guard} 1`; hp.classList.toggle("low", m.hp < 35);
   if (w.phase === "countdown") $("call-big").textContent = Math.ceil(w.countdown / HZ);
   const s = live() && w.phase === "fight" && m.alive ? w.offer(m) : null;
   if (s !== offered) { offered = s; show("take", !!s); if (s) $("take").lastElementChild.textContent = s.kind === "axe" && m.shield ? t("take.two") : s.kind === "shield" && WEAPONS[m.weapon].twoHands ? t("take.drop") : t("take", s.kind); }
@@ -98,7 +103,7 @@ function paintHud(dt) {
 function title() { mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
 function start() {
   mode = "play"; paused = false; begin(true); for (const id of ["menu", "end", "panel", "scrim", "take"]) show(id, false); $("s0").textContent = $("s1").textContent = "0"; shownTime = -1; offered = null; show("hud", true); input.enable(true); audio.bed("battle"); paintGear();
-  $("call").className = ""; $("call-top").textContent = t("goal"); $("call-tip").innerHTML = t(input.fingers ? "tip.touch" : "tip.keys"); show("call", true); document.activeElement?.blur();
+  $("call").className = ""; $("call-top").textContent = t("goal"); $("call-tip").innerHTML = tip(); show("call", true); document.activeElement?.blur();
 }
 function finish() {
   mode = "end"; const w = match.world, m = me(); show("call", false); show("hud", false); $("end-title").textContent = verdict(); $("end-kicker").textContent = t("of", w.knights.length / 2);
@@ -113,7 +118,7 @@ function openPanel(yes) {
 }
 const press = (id, f) => $(id).addEventListener("click", f);
 press("play", start); press("again", start); press("restart", start); press("end-back", title); press("leave", title); press("resume", () => openPanel(false)); press("panel-back", () => openPanel(false)); press("menu-open", () => openPanel($("panel").hidden));
-for (const [id, f] of [["size", (v) => v], ["skill", (v) => v]]) { const paint = () => { for (const b of $(id).children) b.setAttribute("aria-pressed", String(b.dataset.v === pick[id])); }; $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; pick[id] = f(b.dataset.v); save(id, pick[id]); paint(); }); paint(); }
+for (const [id, f] of [["role", (v) => v], ["size", (v) => v], ["skill", (v) => v]]) { const paint = () => { for (const b of $(id).children) b.setAttribute("aria-pressed", String(b.dataset.v === pick[id])); }; $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; pick[id] = f(b.dataset.v); save(id, pick[id]); paint(); }); paint(); }
 const paintMute = () => { const w = t(audio.muted ? "unmute" : "mute"); $("mute").setAttribute("aria-pressed", String(audio.muted)); $("mute").setAttribute("aria-label", w); $("mute").title = w; };
 press("mute", () => { audio.mute(!audio.muted); paintMute(); }); paintMute();
 for (const id of ["music", "sfx"]) { const r = $(id), out = $(`${id}-out`), paint = () => { out.textContent = r.value; r.style.setProperty("--v", `${r.value}%`); }; r.value = Math.round(audio.vol[id] * 100); paint(); r.addEventListener("input", () => { audio.set(id, r.value / 100); paint(); paintMute(); }); }
@@ -124,7 +129,7 @@ let refused = false; const doors = () => window.ArcadeExit && (window.ArcadeExit
 function paintDoors() { const yes = doors(); for (const id of ["quit", "panel-quit"]) { show(id, !!yes); if (yes) $(id).querySelector(".exit-label").textContent = refused ? t("exit.refused") : window.ArcadeExit.verb({ arcade: t("exit.arcade"), app: t("exit.close") }); } }
 const quit = () => window.ArcadeExit.quit().then((how) => { if (how === "refused") (refused = true), paintDoors(); });
 press("quit", quit); press("panel-quit", quit); paintDoors(); addEventListener("load", paintDoors);
-document.addEventListener("arcade:lang", () => { paintLang(); paintMute(); paintDoors(); if (!$("panel").hidden) $("panel-title").textContent = t(mode === "play" ? "paused" : "settings"); if (mode !== "title") paintGear(); if (mode === "end") { const hid = $("end").hidden; finish(); show("end", !hid); } if (mode === "play" && match.world.phase === "countdown") { $("call-top").textContent = t("goal"); $("call-tip").innerHTML = t(input.fingers ? "tip.touch" : "tip.keys"); } $("toast").className = ""; });
+document.addEventListener("arcade:lang", () => { paintLang(); paintMute(); paintDoors(); if (!$("panel").hidden) $("panel-title").textContent = t(mode === "play" ? "paused" : "settings"); if (mode !== "title") paintGear(); if (mode === "end") { const hid = $("end").hidden; finish(); show("end", !hid); } if (mode === "play" && match.world.phase === "countdown") { $("call-top").textContent = t("goal"); $("call-tip").innerHTML = tip(); } $("toast").className = ""; });
 
 addEventListener("keydown", (e) => {
   if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey) return $("mute").click(); if (e.code !== "Escape" || e.defaultPrevented) return; e.preventDefault(); if (e.repeat) return; // one step back, never two
@@ -134,13 +139,13 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && liv
 const fit = () => { scene.resize(); over.resize(); }; addEventListener("resize", fit); fit();
 
 /* ---------- the loop ---------- */
-let before = performance.now(); const view = { mine: null, aim: null, ax: 0, az: 0, sees, spot, win: false };
+let before = performance.now(); const view = { mine: null, aim: null, ax: 0, az: 0, sees, spot, open: (x, z) => mine === null || seesPoint(map, me(), x, z), win: false };
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; governor.sample(ms); const slow = endAt > 0 ? 0.35 : stop > 0 ? 0.05 : 1; if (!paused) stop -= dt;
   if (!paused) { time += dt * slow; if (mode !== "end") acc += dt * slow; let n = 0; while (acc >= DT && n++ < 5) { acc -= DT; tick(); } if (n > 5) acc = 0; if (mode === "end") acc = DT * 0.999; }
   if (endAt > 0 && !paused && (endAt -= dt) <= 0) { endAt = 0; finish(); }
-  const m = me(); view.mine = mine; view.win = endAt > 0 || mode === "end"; view.aim = m && live() ? input.aim(scene, m, foe) : null; const [mx, mz] = m && live() ? input.move() : [0, 0], a = view.aim; view.ax = a === null ? 0 : Math.sin(a) * 0.7 + mx * 0.5; view.az = a === null ? 0 : Math.cos(a) * 0.7 + mz * 0.5;
-  scene.frame(paused ? 0 : dt * slow, time, Math.min(1, acc / DT), view); if (m && mode === "play") { over.frame(paused ? 0 : dt, scene, match.world, mine); paintHud(dt); }
+  const m = me(); view.mine = mine; view.win = endAt > 0 || mode === "end"; view.aim = m && live() ? input.aim(scene, m, foe, shot) : null; const [mx, mz] = m && live() ? input.move() : [0, 0], a = view.aim; view.ax = a === null ? 0 : Math.sin(a) * 0.7 + mx * 0.5; view.az = a === null ? 0 : Math.cos(a) * 0.7 + mz * 0.5;
+  scene.frame(paused ? 0 : dt * slow, time, Math.min(1, acc / DT), view); if (m && mode === "play") { over.frame(paused ? 0 : dt, scene, match.world, mine, view.open); paintHud(dt); }
 }
 window.battleMaze = { trace: () => JSON.stringify({ build: "battle_maze", map: map.name, options: match.options, intents: match.log, events: record }), get world() { return match.world; }, scene };
 paintStatic(); title(); requestAnimationFrame(frame);
