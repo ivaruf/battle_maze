@@ -58,12 +58,37 @@ function isFullscreen() {
  * window. Fullscreen is not part of the fiction; it is a thing the browser
  * does, it has one name everywhere, and the player already knows it.
  */
-/* Its own two words per language: this file imports nothing, js/i18n.js
+/*
+ * TOUCH DEVICES PLAY IN LANDSCAPE ONLY (the owner, 2026-12-23). A browser pins
+ * the orientation of a fullscreen page and of no other, so the lock is asked
+ * for once fullscreen has arrived and given back on the way out. The turn card
+ * (#turn) carries a button that does both in one tap, shown only where the
+ * browser has both halves: Android has, iPhone has not.
+ */
+const canPin = typeof screen.orientation?.lock === "function";
+const turnGo = document.getElementById("turn-go");
+const turnNote = document.getElementById("turn-note");
+let pinned = false;
+
+function pin() {
+  if (!canPin || !matchMedia("(pointer: coarse)").matches) return;
+  if (isFullscreen()) {
+    screen.orientation.lock("landscape").then(
+      () => (pinned = true),
+      () => (turnNote.hidden = false), // some phones refuse: the card says to turn it by hand
+    );
+  } else if (pinned) {
+    pinned = false;
+    screen.orientation.unlock();
+  }
+}
+
+/* Its own few words per language: this file imports nothing, js/i18n.js
  * included, so it reads <html lang> — set in index.html's head before anything
  * painted — and repaints on the `arcade:lang` js/i18n.js announces. */
 const WORDS = {
-  nb: ["Fullskjerm", "Avslutt fullskjerm"],
-  en: ["Fullscreen", "Exit fullscreen"],
+  nb: ["Fullskjerm", "Avslutt fullskjerm", "Spill på tvers", "Skjermen lar seg ikke låse. Snu den selv."],
+  en: ["Fullscreen", "Exit fullscreen", "Play in landscape", "The screen will not lock. Please turn it yourself."],
 };
 
 function paint() {
@@ -73,6 +98,8 @@ function paint() {
   button.setAttribute("aria-pressed", String(active));
   button.setAttribute("aria-label", label);
   button.title = label;
+  turnGo.textContent = words[2];
+  turnNote.textContent = words[3];
 }
 
 if (button && request && exit) {
@@ -94,7 +121,17 @@ if (button && request && exit) {
   // The button is not the only way out of fullscreen — Escape, or the
   // browser's own chrome — so the label has to be able to catch up from
   // outside the click handler too.
-  document.addEventListener("fullscreenchange", paint);
-  document.addEventListener("webkitfullscreenchange", paint);
+  // One event, the one matching the API: hearing both would ask for the lock
+  // twice, and the second aborts the first, which reads as a refusal.
+  document.addEventListener(root.requestFullscreen ? "fullscreenchange" : "webkitfullscreenchange", () => {
+    paint();
+    pin();
+  });
+  turnGo.hidden = !canPin;
+  turnGo.addEventListener("click", () => {
+    turnNote.hidden = true;
+    if (isFullscreen()) return pin();
+    request.call(root)?.catch?.(() => (turnNote.hidden = false));
+  });
   document.addEventListener("arcade:lang", paint);
 }

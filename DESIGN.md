@@ -40,6 +40,8 @@ you take the shortcut or go back for the shield?*
   (`gang`). Your own side is always Medium: the setting is about the opposition.
 - **Weight is a held breath**: 40 to 130 ms of near stillness when a blow of yours or on you lands. It slows the whole
   local match; over a network it has to become a pause in the drawing only.
+- **Landscape only on touch devices** (v0.3.1, Ivar). Upright, a card asks for the turn and the match waits paused under it.
+
 - **Roles are chosen before the match, and the maze makes them stronger** (v0.3.0). A knight finds weapons and shields, a
   mage a fire staff. No role may be needed: each has a fair chance alone, or 2 v 2 is decided by who brought the healer.
   Bots fill the sides with `MAGES(perTeam)` mages each, the player counted.

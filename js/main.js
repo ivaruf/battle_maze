@@ -136,12 +136,14 @@ addEventListener("keydown", (e) => {
   if (!$("panel").hidden) openPanel(false); else if (mode === "play") openPanel(true); else if (mode === "end") title(); else if (doors()) quit();
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && live() && !endAt) openPanel(true); });
+// Upright on a touch device the turn card covers everything (css/style.css has the same query): the match waits under it.
+const upright = matchMedia("(pointer: coarse) and (orientation: portrait)"), turnedUp = () => { if (upright.matches && live() && !endAt) openPanel(true); }; upright.addEventListener("change", turnedUp);
 const fit = () => { scene.resize(); over.resize(); }; addEventListener("resize", fit); fit();
 
 /* ---------- the loop ---------- */
 let before = performance.now(); const view = { mine: null, aim: null, ax: 0, az: 0, sees, spot, open: (x, z) => mine === null || seesPoint(map, me(), x, z), win: false };
 function frame(now) {
-  requestAnimationFrame(frame); const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; governor.sample(ms); const slow = endAt > 0 ? 0.35 : stop > 0 ? 0.05 : 1; if (!paused) stop -= dt;
+  requestAnimationFrame(frame); const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; if (upright.matches) return governor.hold(); governor.sample(ms); const slow = endAt > 0 ? 0.35 : stop > 0 ? 0.05 : 1; if (!paused) stop -= dt;
   if (!paused) { time += dt * slow; if (mode !== "end") acc += dt * slow; let n = 0; while (acc >= DT && n++ < 5) { acc -= DT; tick(); } if (n > 5) acc = 0; if (mode === "end") acc = DT * 0.999; }
   if (endAt > 0 && !paused && (endAt -= dt) <= 0) { endAt = 0; finish(); }
   const m = me(); view.mine = mine; view.win = endAt > 0 || mode === "end"; view.aim = m && live() ? input.aim(scene, m, foe, shot) : null; const [mx, mz] = m && live() ? input.move() : [0, 0], a = view.aim; view.ax = a === null ? 0 : Math.sin(a) * 0.7 + mx * 0.5; view.az = a === null ? 0 : Math.cos(a) * 0.7 + mz * 0.5;

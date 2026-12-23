@@ -8,6 +8,7 @@ const STRINGS = {
   nb: {
     view: "Labyrinten og arenaen", kicker: "Finn våpen. Finn veien. Vinn midten.", menu: "Meny", mute: "Lyd av", unmute: "Lyd på", play: "Spill", back: "Tilbake", resume: "Fortsett", restart: "Start på nytt", leave: "Avslutt", settings: "Innstillinger", paused: "Pause",
     "row.role": "Du er", knight: "Ridder", mage: "Magiker", "row.size": "Spillere per lag", "row.skill": "Motstand", easy: "Lett", normal: "Middels", hard: "Vrien", music: "Musikk", sfx: "Effekter", language: "Språk", "exit.arcade": "Tilbake til arkaden", "exit.close": "Lukk", "exit.refused": "Lukk vinduet selv",
+    turn: "Snu skjermen på tvers for å spille",
     "duel": "duell", "of": (n) => (n === 1 ? "1 mot 1, duell" : `${n} mot ${n}`),
     "team.cyan": "Turkis", "team.coral": "Korall", you: "Du", sword: "Sverd", axe: "Øks", mace: "Stridsklubbe", shield: "Skjold", staff: "Stav", ember: "Ildstav", attack: "Slå", cast: "Kast", guard: "Dekk", health: "Helse", guardbar: "Dekning",
     "take": (k) => `Ta ${{ sword: "sverdet", axe: "øksa", mace: "stridsklubba", shield: "skjoldet", ember: "ildstaven" }[k]}`, "take.two": "Ta øksa, slipp skjoldet", "take.drop": "Ta skjoldet, bytt øksa i sverd",
@@ -20,6 +21,7 @@ const STRINGS = {
   en: {
     view: "The maze and the arena", kicker: "Find a weapon. Find a way in. Win the middle.", menu: "Menu", mute: "Mute", unmute: "Unmute", play: "Play", back: "Back", resume: "Resume", restart: "Restart", leave: "End match", settings: "Settings", paused: "Paused",
     "row.role": "You are", knight: "Knight", mage: "Mage", "row.size": "Players a side", "row.skill": "Opposition", easy: "Easy", normal: "Medium", hard: "Hard", music: "Music", sfx: "Effects", language: "Language", "exit.arcade": "Back to arcade", "exit.close": "Close", "exit.refused": "Close the window yourself",
+    turn: "Turn the screen sideways to play",
     "duel": "duel", "of": (n) => (n === 1 ? "1 against 1, a duel" : `${n} against ${n}`),
     "team.cyan": "Cyan", "team.coral": "Coral", you: "You", sword: "Sword", axe: "Axe", mace: "Mace", shield: "Shield", staff: "Staff", ember: "Fire staff", attack: "Strike", cast: "Cast", guard: "Guard", health: "Health", guardbar: "Guard",
     "take": (k) => `Take the ${k === "ember" ? "fire staff" : k}`, "take.two": "Take the axe, drop the shield", "take.drop": "Take the shield, axe becomes sword",
