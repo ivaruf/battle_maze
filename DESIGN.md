@@ -29,11 +29,25 @@ you take the shortcut or go back for the shield?*
   each other; two hands on one stand at exactly the same distance take nothing.
 - **A drawn swing is speculative; `hit`, `defeat` and `end` are confirmed**, carry an id and are shown once.
 - **Own trigonometry.** Chrome and Node round `Math.atan2` differently, and a recorded match drifted from tick 278.
-- **Opponents behind walls are hidden, not merely covered**; their blows show as a ring in their direction.
+- **You see what your knight sees** (2026-12-23, after Ivar's first playtest: seeing past the walls defeats the
+  maze and the O(K) idea). One rule, `sim/sight.js`: an open line, 27 m. It decides friends, foes, gear and sparks; the
+  light on the floor is the same `map.ray()`. Wall tops and banners stay faintly visible, so the roads can be learned.
+  A fight behind a wall is heard, and shows as a ring.
+- **A blow can be read.** An opponent's danger area is red on the ground, and a shield over them lights up when a guard
+  raised now is perfect (`KNIGHT.parry`, 11 ticks). A perfect guard is free and staggers the attacker. Bots never do it.
+- **Bots wind up longer than people** (`SKILLS.tell`), answer no sooner than their `react`, and take turns on one knight
+  (`gang`). Your own side is always Medium: the setting is about the opposition.
+- **Weight is a held breath**: 40 to 130 ms of near stillness when a blow of yours or on you lands. It slows the whole
+  local match; over a network it has to become a pause in the drawing only.
 
-## Numbers (2026-12-23), and what they are not
+## Numbers (2026-12-23, v0.2.0), and what they are not
 
-- Bots only, 1,050 matches of 4 v 4: cyan 492, coral 519, draws 39. 700 of 1 v 1: 283, 312, 105. No side is favoured
-  measurably. About 80 defeats a match, 88 % in the arena, first hit at 9.6 s (the 14-match run in `sim-smoke`).
-- 24 draw calls and 72,000 triangles in the arena.
-- No frame rate on a real phone, no human playtest, and no networked player count has been measured.
+- **The first version was unfair, not just hard.** A stand-in with 300 ms hands (`tools/stand-in.mjs`), 2 v 2, 16 matches
+  of 90 s, defeats made and suffered: Easy 54-199, Medium 89-156, Hard 77-206, and it guarded at most 1 % of blows. The sword
+  fell 167 ms after it moved, bots guarded at half their stated reaction, and nothing stopped them mobbing. Now: Easy
+  80-5, Medium 78-22, Hard 64-114, guarding 34 % on Medium. A yardstick between builds, not a person.
+- **K_visible, bots, sampled once a second for every living knight:** 8 knights: median 5 of 7; 12 knights: median 9 of
+  11; at worst everybody. The walls bound it in the lanes, but the arena is one open room and draws everyone in, so there
+  K is close to N. To keep K small as N grows, the arena needs cover, a shorter sight, or more than one arena.
+- 4 v 4 on Medium: about 40 defeats a match (80 before), 81 % in the arena, first hit at 10.6 s.
+- No frame rate on a real phone and no networked player count has been measured.

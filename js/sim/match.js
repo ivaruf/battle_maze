@@ -12,8 +12,8 @@ export const theMap = () => (mint ??= build(SUNKEN_MINT));
 
 /** humans: which seats are played by hand; every other seat is a bot. perTeam knights on each side. */
 export function createMatch({ seed, perTeam = 4, skill = "normal", humans = [0], ticks = MATCH.ticks, countdown = MATCH.countdown, tape = null }) {
-  const options = { seed, perTeam, skill, humans, ticks, countdown }, roster = [];
-  for (let i = 0; i < perTeam; i++) for (const t of TEAMS) roster.push({ team: t.id, bot: humans.includes(roster.length) ? null : skill });
+  const options = { seed, perTeam, skill, humans, ticks, countdown }, roster = [], own = new Set(humans.map((id) => id % TEAMS.length)); // the setting is about the opposition: your own side is always Medium
+  for (let i = 0; i < perTeam; i++) for (const t of TEAMS) roster.push({ team: t.id, bot: humans.includes(roster.length) ? null : own.has(t.id) ? "normal" : skill });
   const world = createWorld(theMap(), { seed, roster, ticks, countdown }), think = createBots(world, seed), log = [];
   return {
     world, options, log,

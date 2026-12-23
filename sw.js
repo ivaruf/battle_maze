@@ -2,17 +2,17 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
-// v0.1.0  The first playable: one authored map, two teams, Carnage.
-const VERSION = "v0.1.0";
-const MEDIA_VERSION = "m1";
+// v0.2.0  You see only what your knight sees; readable blows, perfect guards, fairer bots.
+const VERSION = "v0.2.0";
+const MEDIA_VERSION = "m2";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
 const HEAVY = /\/(audio|vendor)\//; // fetched when first used, kept across releases
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/style.css",
   "./js/audio.js", "./js/config.js", "./js/i18n.js", "./js/input.js", "./js/intro.js", "./js/main.js", "./js/quality.js", "./js/screen.js", "./js/touch-guard.js", "./js/update.js",
-  "./js/render/arena.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js",
-  "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/rng.js", "./js/sim/trig.js", "./js/sim/world.js",
+  "./js/render/arena.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js", "./js/render/sight.js",
+  "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/rng.js", "./js/sim/sight.js", "./js/sim/trig.js", "./js/sim/world.js",
   "./icons/favicon-32.png", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png",
 ];
 

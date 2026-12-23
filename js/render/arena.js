@@ -5,6 +5,7 @@
  */
 import { Geo, Crowd, C } from "./kit.js";
 import { SUN } from "./paint.js";
+import { createSight } from "./sight.js";
 import { TILE as T, WALL_H as H, TEAMS } from "../config.js";
 import { createRng } from "../sim/rng.js";
 
@@ -99,22 +100,9 @@ export function createArena(scene, paint, map) {
   const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 420, height: 420 }, scene); sea.position.y = -2.6; sea.material = paint.sea; sea.isPickable = false;
   const half = new BABYLON.Vector2(map.halfW, map.halfH); paint.floor.setVector2("half_", half); paint.sea.setVector2("half_", half); paint.floor.setVector2("ring", new BABYLON.Vector2(map.r, map.th));
   paint.floor.setTexture("baked", bakeLight(scene, map)); paint.floor.setTexture("sunmap", paintSun(scene));
-  const seen = new Uint8Array(w * h * 4).fill(255), now = new Float32Array(w * h).fill(1), want = new Float32Array(w * h).fill(1);
-  const seenTex = BABYLON.RawTexture.CreateRGBATexture(seen, w, h, scene, false, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); seenTex.wrapU = seenTex.wrapV = 0; paint.floor.setTexture("seen", seenTex); paint.floor.setFloat("fog", 0);
-
-  let clock = 0, turnOf = 0;
-  return {
-    /** what the local knight can see, laid over the floor: looked up in thirds, ten times a second, and eased in between */
-    look(dt, hero) {
-      paint.floor.setFloat("fog", hero ? 1 : 0); if (!hero) return;
-      if ((clock += dt) > 0.034) {
-        clock = 0; turnOf = (turnOf + 1) % 3;
-        for (let y = 0; y < h; y++) for (let x = (y + turnOf) % 3; x < w; x += 3) { const px = map.X(x + 0.5), pz = map.Z(y + 0.5), d = Math.hypot(px - hero.x, pz - hero.z), i = y * w + x; want[i] = d > 27 ? 0 : map.at(x, y) ? 0.5 : map.clear(hero.x, hero.z, px, pz) ? 1 : 0; }
-      }
-      const e = 1 - Math.exp(-dt * 9); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; now[i] += (want[i] - now[i]) * e; seen[((h - 1 - y) * w + x) * 4] = now[i] * 255; }
-      seenTex.update(seen);
-    },
-  };
+  const sight = createSight(scene, map); for (const m of [paint.floor, paint.stone, paint.solid]) m.setTexture("sight", sight.tex), m.setVector2("half_", half);
+  /** what the local knight can see, laid over stone and floor; without one, everything */
+  return { look(hero) { if (hero) sight.cast(hero.x, hero.z); } };
 }
 
 /** a team's shape as a raised badge in the xy plane, facing -z */

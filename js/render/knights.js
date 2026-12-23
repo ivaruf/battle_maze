@@ -94,7 +94,7 @@ export function createKnights(scene, paint, world, stands) {
       low = 0.1; lean = 0.1; e = fast; if (k.shield) (s = [-0.06, 1.08, 0.42]), (sf = [0.05, 0.08, 1]), (h = [0.42, 0.95, 0.02]), (d = [0.25, 0.85, 0.35]); else (h = [0.28, 1.02, 0.42]), (d = [-0.94, 0.34, 0.1]);
     }
     if (k.state === "windup" || k.state === "active" || k.state === "recover") {
-      const total = W[k.state], p = Math.min(1, Math.max(0, 1 - (k.t - tickPart) / total)), half = W.arc / 2; e = fast;
+      const total = k.state === "windup" ? k.wind : W[k.state], p = Math.min(1, Math.max(0, 1 - (k.t - tickPart) / total)), half = W.arc / 2; e = fast;
       if (k.weapon === "mace") { // over the shoulder and down
         if (k.state === "windup") (h = [0.26, 1.2 + p * 0.38, -0.06 - p * 0.1]), (d = [0.1, 0.75, -0.65]), (lean = -0.16 * p), (low = -0.03);
         else { const q = k.state === "active" ? p : 1, a = 0.4 + q * 1.75; (h = [0.14, 1.1 + Math.cos(a) * 0.4, 0.12 + Math.sin(a) * 0.42]), (d = [0, Math.cos(a + 0.5), Math.sin(a + 0.5)]), (lean = 0.34), (low = 0.12); if (k.state === "active") e = 1; }
@@ -134,15 +134,15 @@ export function createKnights(scene, paint, world, stands) {
     euler(P, m.x + 0.34, 0.03, m.z - 0.3, 0.85 + Math.PI / 2, 0, 0); for (let i = 0; i < 3; i++) (P[i] *= 0.95), (P[8 + i] *= 0.5); shade.put(P, 0.05, 0.07, 0.16, 0.5 * Math.min(1, alpha)); euler(P, m.x, 0.035, m.z, 0, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 0.52; shade.put(P, 0.05, 0.06, 0.12, 0.5 * Math.min(1, alpha));
   }
 
-  const thick = [0, 0];
+  const thick = [0, 0], shown = [];
   return {
     mind,
     /** where the fighting is thickest, for a camera with nobody to follow */
     crowded() { let best = -1; for (const a of world.knights) if (a.alive) { let n = 0, x = 0, z = 0; for (const b of world.knights) if (b.alive && Math.hypot(a.x - b.x, a.z - b.z) < 6) n++, (x += b.x), (z += b.z); const w = n - Math.hypot(a.x, a.z) * 0.05; if (w > best) (best = w), (thick[0] = x / n), (thick[1] = z / n); } return thick; },
     /** what was confirmed this tick, as far as bodies care */
-    event(e) { if (e.type === "hit") mind[e.whom].flash = 1; if (e.type === "spawn") { const m = mind[e.who]; (m.x = e.x), (m.z = e.z), (m.tail = []), (m.fade = 0), (m.kneel = 0); } if (e.type === "defeat") mind[e.whom].dead = 0; },
+    event(e) { if (e.type === "hit") mind[e.whom].flash = 1; if (e.type === "parry") mind[e.who].flash = 0.8; if (e.type === "spawn") { const m = mind[e.who]; (m.x = e.x), (m.z = e.z), (m.tail = []), (m.fade = 0), (m.kneel = 0); } if (e.type === "defeat") mind[e.whom].dead = 0; },
     /** part: how far between the last tick and the next; mine: the local knight's id, their aim is drawn as it is now */
-    frame(dt, time, part, mine, aim, sees) {
+    frame(dt, time, part, mine, aim, sees, spot) {
       for (const k of world.knights) {
         const m = mind[k.id], team = TEAMS[k.team], x = k.px + (k.x - k.px) * part, z = k.pz + (k.z - k.pz) * part;
         if (k.alive) { const vx = k.vx, vz = k.vz, v = Math.hypot(vx, vz), cy = Math.cos(m.yaw), sy = Math.sin(m.yaw); m.run += (Math.min(1, v / KNIGHT.speed) - m.run) * (1 - Math.exp(-dt * 12)); m.phase += (v * dt * 6.2832) / 2.5; if (v > 0.6) { const a = 1 - Math.exp(-dt * 14); m.mx += ((vx * cy - vz * sy) / v - m.mx) * a; m.mz += ((vx * sy + vz * cy) / v - m.mz) * a; } m.x = x; m.z = z; m.yaw = turnTo(m.yaw, k.id === mine && aim !== null && k.state === "none" ? aim : k.yaw, 1 - Math.exp(-dt * 28)); m.dead = 0; m.fade = Math.min(1, m.fade + dt * 6); }
@@ -152,12 +152,12 @@ export function createKnights(scene, paint, world, stands) {
         draw(k, m, team, a, time);
         const W = WEAPONS[k.weapon], sw = sweeps[k.weapon]; euler(P, m.x, 1.02, m.z, k.yaw, 0, 0);
         if (k.state === "active" || (k.state === "recover" && k.t > W.recover - 4)) { const p = (k.state === "active" ? W.active - k.t + part : W.active + W.recover - k.t + part) / (W.active + 4); sw.put(P, ...team.rgb, Math.min(0.99, Math.max(0.01, p))); }
-        else if (k.state === "windup" && W.windup > 8) { P[13] = 0.07; sw.put(P, 1, 0.5, 0.25, 1 + Math.min(0.99, (W.windup - k.t + part) / W.windup)); } // a heavy blow shows its ground before it falls
+        else if (k.state === "windup" && mine !== null && k.team !== world.knights[mine].team) { P[13] = 0.07; sw.put(P, 0.8, 0.05, 0.03, 1 + Math.min(0.99, (k.wind - k.t + part) / k.wind)); } // an opponent's blow shows its ground before it falls
         if (k.id === mine && k.alive) { euler(P, m.x, 0.05, m.z, m.yaw, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 0.98; mark.put(P, 1, 0.9, 0.55, 0.95); }
       }
       world.stands.forEach((s) => { // the prize turns slowly over its stand, and the stand stays dark while it is gone
-        if (s.back > 0) return; const y = 1.0 + Math.sin(time * 1.6 + s.id) * 0.07, a = time * 0.9 + s.id; euler(P, s.x, y, s.z, s.kind === "shield" ? Math.sin(a) * 0.7 + Math.PI : a, 0, s.kind === "shield" ? 0 : 0.22); if (s.kind === "shield") P[13] += 0.35; for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.12; crowd[s.kind].put(P, 0.95, 0.72, 0.3, 1.22 + 0.1 * Math.sin(time * 3 + s.id));
-        euler(P, s.x, 1.35, s.z, 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.5; halo.put(P, 1, 0.68, 0.22, 0.5 + 0.08 * Math.sin(time * 3 + s.id)); euler(P, s.x + 0.4, 0.03, s.z - 0.35, 0, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.25; shade.put(P, 0.05, 0.07, 0.14, 0.55);
+        const v = shown[s.id] = Math.max(0, Math.min(1, (shown[s.id] ?? 0) + (mine === null || spot(s) ? dt : -dt) * 6)); if (s.back > 0 || v < 0.03) return; const y = 1.0 + Math.sin(time * 1.6 + s.id) * 0.07, a = time * 0.9 + s.id; euler(P, s.x, y, s.z, s.kind === "shield" ? Math.sin(a) * 0.7 + Math.PI : a, 0, s.kind === "shield" ? 0 : 0.22); if (s.kind === "shield") P[13] += 0.35; for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.12; crowd[s.kind].put(P, 0.95, 0.72, 0.3, v < 1 ? v : 1.22 + 0.1 * Math.sin(time * 3 + s.id));
+        euler(P, s.x, 1.35, s.z, 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.5; halo.put(P, 1, 0.68, 0.22, v * (0.5 + 0.08 * Math.sin(time * 3 + s.id))); euler(P, s.x + 0.4, 0.03, s.z - 0.35, 0, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.25; shade.put(P, 0.05, 0.07, 0.14, 0.55 * v);
       });
       for (const c of Object.values(crowd)) c.flush(); for (const c of badge) c.flush(); for (const c of Object.values(sweeps)) c.flush(); shade.flush(); halo.flush(); mark.flush();
     },

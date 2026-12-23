@@ -10,7 +10,7 @@ import { createKnights } from "./knights.js";
 import { Crowd } from "./kit.js";
 import { QUALITY_LEVELS, TEAMS } from "../config.js";
 
-const PITCH = 0.98, FOV = 0.5, BITS = 220;
+const PITCH = 0.98, FOV = 0.5, BITS = 300;
 
 export function createScene(canvas, map, level) {
   const engine = new BABYLON.Engine(canvas, true, { antialias: true, adaptToDeviceRatio: false, powerPreference: "high-performance" });
@@ -48,10 +48,11 @@ export function createScene(canvas, map, level) {
     quality(l) { level = l; scale(); },
     resize() { scale(); engine.resize(); },
     /** confirmed events only: nothing here is drawn for a swing that might have landed */
-    event(e, mine) {
-      knights.event(e); const me = e.who === mine || e.whom === mine;
-      if (e.type === "hit") { burst(e.x, 1.05, e.z, e.yaw, e.weapon === "sword" ? 9 : 16, e.weapon === "sword" ? 5 : 7); if (me) shake = Math.max(shake, e.whom === mine ? 0.3 : e.weapon === "sword" ? 0.09 : 0.2); }
-      if (e.type === "block") { burst(e.x, 1.1, e.z, e.yaw + Math.PI, 12, 5, 4); if (me) shake = Math.max(shake, 0.08); }
+    event(e, mine, shown = true) {
+      knights.event(e); if (!shown) return; const me = e.who === mine || e.whom === mine;
+      if (e.type === "hit") { burst(e.x, 1.05, e.z, e.yaw, e.weapon === "sword" ? 16 : 26, e.weapon === "sword" ? 6.5 : 8.5); if (me) shake = Math.max(shake, e.whom === mine ? 0.3 : e.weapon === "sword" ? 0.14 : 0.26); }
+      if (e.type === "block") { burst(e.x, 1.1, e.z, e.yaw + Math.PI, 12, 5, 4); if (me) shake = Math.max(shake, 0.12); }
+      if (e.type === "parry") { burst(e.x, 1.15, e.z, e.yaw + Math.PI, 30, 9, 4); bit(e.x, 1.15, e.z, 0, 0, 0, 0.24, 2.6, 2, 4); if (me) shake = Math.max(shake, 0.22); }
       if (e.type === "break") { burst(e.x, 1.1, e.z, e.yaw, 24, 8, 4); puff(e.x, e.z, 5); if (me) shake = Math.max(shake, 0.32); }
       if (e.type === "defeat") { puff(e.x, e.z, 8, 0.5); if (me) shake = Math.max(shake, 0.26); }
       if (e.type === "take") burst(e.x, 1.2, e.z, 0, 12, 3, 4);
@@ -65,12 +66,12 @@ export function createScene(canvas, map, level) {
     mind: (i) => knights.mind[i],
     /** view: { mine, aim, ax, az, sees, attract, win } */
     frame(dt, time, part, view) {
-      knights.frame(dt, time, part, view.mine, view.aim, view.sees);
+      knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot);
       const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
       if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else { spin += dt * 0.07; const f = knights.crowded(); (tx = f[0] + Math.sin(spin) * 1.5 + (wide > 1.1 ? -4.5 : 0)), (tz = f[1] + (wide > 1.1 ? 0 : -8.5)), (td = wide > 1 ? 27 : 30); }
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
       const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
-      arena.look(dt, hero); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
+      arena.look(hero); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
     },
   };
 }

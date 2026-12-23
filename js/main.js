@@ -8,6 +8,7 @@
 import { DT, HZ, TEAMS, KNIGHT, WEAPONS } from "./config.js";
 import { t, getLang, setLang, paintStatic } from "./i18n.js";
 import { createMatch, theMap } from "./sim/match.js";
+import { inSight, seesPoint } from "./sim/sight.js";
 import { createScene } from "./render/scene.js";
 import { createOverlay } from "./render/overlay.js";
 import { createInput } from "./input.js";
@@ -29,7 +30,7 @@ let match, mine = null, mode = "title", paused = false, acc = 0, time = 0, recor
 function begin(human) {
   const seed = Number.isFinite(asked) ? asked : (Math.random() * 2 ** 31) | 0;
   match = createMatch({ seed, perTeam: human ? +pick.size : 5, skill: human ? pick.skill : "normal", humans: human ? [0] : [], ...(human ? {} : { ticks: 1e7, countdown: 1 }) });
-  mine = human ? 0 : null; record = []; acc = 0; foe = null; seenBy.clear(); names = match.world.knights.map((_, i) => NAMES[(i + (seed % 12) + 12) % 12]);
+  mine = human ? 0 : null; record = []; acc = 0; foe = null; seenBy.clear(); stop = 0; names = match.world.knights.map((_, i) => NAMES[(i + (seed % 12) + 12) % 12]);
   if (!human) for (let i = 0; i < 420; i++) match.step(); // the start screen opens on a fight already going
   scene.show(match.world); over.clear(); governor.hold(); endAt = 0;
 }
@@ -40,14 +41,16 @@ const live = () => mode === "play" && !paused;
 function say(text, kind = "") { const e = $("toast"); e.textContent = text; e.className = `on ${kind}`; toastAt = 1.7; }
 function handle(e) {
   if (mode === "play") record.push(e);
-  if (e.type !== "end" && e.type !== "start") scene.event(e, mine);
-  const at = e.x === undefined ? null : { x: e.x, z: e.z }, my = mine !== null && (e.who === mine || e.whom === mine), quiet = mode === "title" ? 0 : 1; if (!quiet) return;
+  if (e.type !== "end" && e.type !== "start") scene.event(e, mine, mine === null || e.who === mine || e.whom === mine || (e.x !== undefined && seesPoint(map, me(), e.x, e.z)));
+  const at = e.x === undefined ? null : { x: e.x, z: e.z }, my = mine !== null && (e.who === mine || e.whom === mine || !!e.by?.includes(mine)), quiet = mode === "title" ? 0 : 1; if (!quiet) return;
   const hush = { at: my ? null : at, gain: my ? 1 : 0.8 };
   if (e.type === "swing") audio.play(`swing-${e.weapon}`, { ...hush, gain: my ? 0.9 : 0.5 });
   if (e.type === "hit") audio.play(e.weapon === "sword" ? "hit" : "hit-heavy", hush);
   if (e.type === "block") audio.play("block", hush);
+  if (e.type === "parry") { audio.play("parry", hush); if (e.whom === mine) say(t("parried"), "good"); }
+  if (my && WEIGHT[e.type]) { stop = Math.max(stop, WEIGHT[e.type]); if (input.fingers) navigator.vibrate?.(e.whom === mine ? 30 : 15); }
   if (e.type === "break") { audio.play("guard-break", hush); if (e.whom === mine) say(t("broken"), "bad"); else if (e.who === mine) say(t("broke"), "good"); }
-  if (["hit", "block", "break"].includes(e.type) && me() && !my && !sees(match.world.knights[e.whom]) && Math.hypot(e.x - me().x, e.z - me().z) < 26) over.clash(e.x, e.z, 1);
+  if (["hit", "block", "break", "parry"].includes(e.type) && me() && !my && !sees(match.world.knights[e.whom]) && Math.hypot(e.x - me().x, e.z - me().z) < 26) over.clash(e.x, e.z, 1);
   if (e.type === "take") { audio.play("take", hush); if (e.who === mine) { say(t("got", e.kind), "good"); paintGear(); } }
   if (e.type === "spawn" && e.who === mine) { audio.play("spawn"); paintGear(); }
   if (e.type === "defeat") {
@@ -58,13 +61,16 @@ function handle(e) {
   if (e.type === "end") { audio.play("end"); audio.bed("menu"); endAt = 2.1; input.enable(false); show("take", false); scene.fanfare(e.winner); const won = e.winner === me().team; setTimeout(() => audio.play(e.winner === null || won ? "win" : "lose"), 1100); $("call-top").textContent = ""; $("call-tip").textContent = ""; $("call-big").textContent = verdict(); $("call").className = "go"; show("call", true); }
 }
 const verdict = () => { const w = match.world.result.winner; return w === null ? t("draw") : w === me().team ? t("won") : t("win", t(TEAMS[w].key)); };
-const sees = (k) => mine === null || k.team === me().team || k.id === mine || seenBy.has(k.id);
+const sees = (k) => mine === null || k.id === mine || seenBy.has(k.id), spot = (s) => seesPoint(map, me(), s.x, s.z);
+// The moment a blow of yours or on you lands, time almost stands still: that is its weight. shortcut: it slows the whole
+// match, which only works while it runs here alone; over a network it must become a pause in the drawing only.
+const WEIGHT = { hit: 0.055, block: 0.04, parry: 0.13, break: 0.1, defeat: 0.12 }; let stop = 0;
 
 let beat = 0;
 function tick() {
   const w = match.world, m = me(); let hands = {};
   if (m) {
-    if (++beat % 3 === 0) { seenBy.clear(); foe = null; let bd = 5; for (const k of w.knights) if (k.team !== m.team) { const d = Math.hypot(k.x - m.x, k.z - m.z); if (d < 27 && map.clear(m.x, m.z, k.x, k.z)) { seenBy.add(k.id); if (k.alive && d < bd) (bd = d), (foe = k); } } }
+    if (++beat % 3 === 0) { inSight(w, m, seenBy); foe = null; let bd = 5; for (const k of w.knights) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const d = Math.hypot(k.x - m.x, k.z - m.z) - (k.state === "windup" ? 1.5 : 0); if (d < bd) (bd = d), (foe = k); } }
     hands = { [mine]: input.intent(input.aim(scene, m, foe)) }; audio.listen(m.x, m.z, map.clear);
     if (w.phase === "countdown" && w.countdown % HZ === 0) { audio.play("tick"); }
     if (w.phase === "fight" && w.left <= 10 * HZ && w.left % HZ === 0) { audio.play("tick", { gain: 1.1 }); if (w.left === 10 * HZ) say(t("last"), "good"); }
@@ -128,9 +134,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && liv
 const fit = () => { scene.resize(); over.resize(); }; addEventListener("resize", fit); fit();
 
 /* ---------- the loop ---------- */
-let before = performance.now(); const view = { mine: null, aim: null, ax: 0, az: 0, sees, win: false };
+let before = performance.now(); const view = { mine: null, aim: null, ax: 0, az: 0, sees, spot, win: false };
 function frame(now) {
-  requestAnimationFrame(frame); const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; governor.sample(ms); const slow = endAt > 0 ? 0.35 : 1;
+  requestAnimationFrame(frame); const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; governor.sample(ms); const slow = endAt > 0 ? 0.35 : stop > 0 ? 0.05 : 1; if (!paused) stop -= dt;
   if (!paused) { time += dt * slow; if (mode !== "end") acc += dt * slow; let n = 0; while (acc >= DT && n++ < 5) { acc -= DT; tick(); } if (n > 5) acc = 0; if (mode === "end") acc = DT * 0.999; }
   if (endAt > 0 && !paused && (endAt -= dt) <= 0) { endAt = 0; finish(); }
   const m = me(); view.mine = mine; view.win = endAt > 0 || mode === "end"; view.aim = m && live() ? input.aim(scene, m, foe) : null; const [mx, mz] = m && live() ? input.move() : [0, 0], a = view.aim; view.ax = a === null ? 0 : Math.sin(a) * 0.7 + mx * 0.5; view.az = a === null ? 0 : Math.cos(a) * 0.7 + mz * 0.5;

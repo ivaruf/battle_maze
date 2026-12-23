@@ -41,7 +41,8 @@ export function createInput({ canvas, touch, stick, attack, guard, take }) {
     /** the aim right now, for drawing: a pointer is followed between ticks */
     aim(scene, me, foe) {
       if (s.drag !== null) return (face = s.drag);
-      if (!s.fingers && s.pointer) { const p = scene.ground(s.px, s.py); return Math.atan2(p.x - me.x, p.z - me.z); }
+      if (!s.fingers && s.pointer) { const p = scene.ground(s.px, s.py); const a = Math.atan2(p.x - me.x, p.z - me.z); if (!foe || !(s.right || s.down || s.hit || keys.size && (keys.has("KeyK") || keys.has("KeyJ") || keys.has("Space") || keys.has("ShiftLeft")))) return a;
+        const to = Math.atan2(foe.x - me.x, foe.z - me.z), off = Math.abs(Math.atan2(Math.sin(a - to), Math.cos(a - to))), guarding = s.right || keys.has("ShiftLeft") || keys.has("KeyK"); return off < (guarding ? 1.2 : 0.5) ? to : a; } // pointing roughly at somebody is enough, and a guard forgives more than a blow
       const [mx, mz] = this.move(); if (foe && (s.down || s.hit || s.touchGuard || keys.has("KeyK") || me.state !== "none")) return (face = Math.atan2(foe.x - me.x, foe.z - me.z)); if (mx || mz) face = Math.atan2(mx, mz); return face ?? me.yaw;
     },
     move() { let x = s.mx, z = s.mz; for (const k of keys) if (MOVE[k]) (x += MOVE[k][0]), (z += MOVE[k][1]); const l = Math.hypot(x, z); return l > 1 ? [x / l, z / l] : [x, z]; },

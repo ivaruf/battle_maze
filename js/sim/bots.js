@@ -1,13 +1,13 @@
 /*
  * bots.js — computer knights. A bot sees what a player could see (a clear line, 15 m), walks the same floor, and
  * answers with the same intent a hand would send. It never reads another knight's intent, and it reacts late: SKILLS'
- * `react` ticks after a wind-up begins, not on it.
+ * `react` ticks after a wind-up begins, not on it. Against one knight they take turns (SKILLS' `gang`).
  *
  * What it wants, in order: finish the fight in front of it, back off when nearly beaten, fetch something from a stand on
  * the way, and otherwise go to the middle, because that is where the others are.
  */
 import { sin, cos, atan2, hypot } from "./trig.js";
-import { SKILLS, WEAPONS, KNIGHT, HZ } from "../config.js";
+import { SKILLS, WEAPONS, KNIGHT } from "../config.js";
 import { createRng } from "./rng.js";
 import { wrap } from "./world.js";
 
@@ -23,6 +23,8 @@ export function createBots(world, seed) {
       if (near.length) m.gear = near[Math.min(near.length - 1, Math.floor(m.rng() * 3))].s;
     }
   }
+  /** how many on k's side are already busy with o and closer to them */
+  const mates = (k, o) => { const d = hypot(o.x - k.x, o.z - k.z); let n = 0; for (const a of world.knights) if (a !== k && a.alive && a.team === k.team && minds[a.id]?.foe === o.id) { const q = hypot(o.x - a.x, o.z - a.z); if (q < d || (q === d && a.id < k.id)) n++; } return n; };
   /** a direction along the shortest road to a point, cutting corners where a knight fits */
   function road(k, m, x, z) {
     if (map.walk(k.x, k.z, x, z)) return [x - k.x, z - k.z];
@@ -42,7 +44,7 @@ export function createBots(world, seed) {
     if (m.life !== k.falls) plan(k, m, S);
     if (--m.look <= 0) { // who is in front of me? Looked up five times a second, each bot on its own beat
       m.look = 6; let best = null, bs = 1e9;
-      for (const o of world.knights) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o === world.knights[m.foe] ? 1.5 : 0) + (o.hp < 40 ? -1 : 0); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
+      for (const o of world.knights) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o === world.knights[m.foe] ? 1.5 : 0) + (o.hp < 40 ? -1 : 0) + 2.5 * mates(k, o); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
       m.foe = best ? best.id : null;
       m.off = (m.rng() - 0.5) * 2 * S.aim;
     }
@@ -54,17 +56,17 @@ export function createBots(world, seed) {
       out.aim = atan2(dx, dz) + m.off;
       const facesMe = Math.abs(wrap(atan2(-dx, -dz) - o.yaw)) < 1.1, danger = (o.state === "windup" || o.state === "active") && facesMe && d < WEAPONS[o.weapon].reach + 1.4;
       if (danger) { if (m.saw++ === 0) m.block = m.rng() < S.block; } else m.saw = 0;
-      const guarding = danger && m.block && m.saw > S.react * 0.5 && k.guard > 22;
+      const guarding = danger && m.block && m.saw > S.react && k.guard > 22;
       if (--m.swap <= 0) { m.swap = m.rng.int(18, 60); m.side = m.rng() < 0.5 ? -1 : 1; m.cover = m.rng() < S.block * (k.shield ? 1 : 0.4); }
-      const open = o.state === "recover" || o.state === "stagger" || o.state === "flinch", weak = k.hp < 34 && o.hp > k.hp && !open;
+      const open = o.state === "recover" || o.state === "stagger" || o.state === "flinch", weak = k.hp < 34 && o.hp > k.hp && !open, waits = !open && mates(k, o) >= S.gang;
       if (guarding) { out.guard = true; (mx = -ux * 0.3), (mz = -uz * 0.3); }
       else if (weak && m.rng() < 0.96) { (mx = -ux + -uz * m.side * 0.5), (mz = -uz + ux * m.side * 0.5); out.guard = d < 3 && k.guard > 30; }
       else {
         if (m.cover && m.wait > 3 && d < reach + 1.6 && k.guard > 40 && !open) out.guard = true; // between blows, behind the shield
-        const want = m.wait > 0 && !open ? reach + 1.1 : reach * 0.75, along = Math.max(-1, Math.min(1, (d - want) * 1.4)), round = o.up && S.flank ? S.flank : d < 5 ? 0.35 : 0.1;
+        const want = k.state === "windup" ? reach * 0.45 : waits ? reach + 2.4 : m.wait > 6 && !open ? reach + 0.8 : reach * 0.75, along = Math.max(-1, Math.min(1, (d - want) * 1.4)), round = o.up && S.flank ? S.flank : d < 5 ? 0.35 : 0.1;
         (mx = ux * along - uz * m.side * round), (mz = uz * along + ux * m.side * round);
         const aimed = Math.abs(wrap(atan2(dx, dz) - k.yaw)) < W.arc / 2;
-        if (k.state === "none" && aimed && d < reach + (W.windup > 8 ? 0.7 : 0.1) && (m.wait <= 0 || open)) { out.attack = true; m.wait = m.rng.int(...S.pause) + (o.up && k.weapon !== "mace" ? 6 : 0); }
+        if (!waits && k.state === "none" && aimed && d < reach * 0.92 && (m.wait <= 0 || open)) { out.attack = true; m.wait = m.rng.int(...S.pause) + (o.up && k.weapon !== "mace" ? 6 : 0); }
       }
       if (d > 4 && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = road(k, m, o.x, o.z);
     } else {

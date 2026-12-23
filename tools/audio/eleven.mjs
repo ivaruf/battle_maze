@@ -28,6 +28,7 @@ const CUES = {
   hit: [0.7, -17, `A sword strikes a knight's steel breastplate: one sharp metallic clang with a solid body thump under it, short ring. No blood, no gore. ${DRY}`],
   "hit-heavy": [1, -15, `A huge axe slams into a knight's plate armour: one massive crunching metal impact, deep thump, plates rattling briefly. No blood, no gore. ${DRY}`],
   block: [0.8, -18, `A sword blow is stopped by a round steel shield: one bright solid clang, ringing for a moment. ${DRY}`],
+  parry: [1.1, -14, `A perfectly timed parry: a sword glances off a raised guard with one very bright, high, ringing steel clang that sings on for a second, powerful and satisfying. ${DRY}`],
   "guard-break": [1.3, -15, `A shield guard is smashed aside: a heavy blunt impact on a steel shield, the metal buckling and shuddering, a loose rattle after. ${DRY}`],
   defeat: [1.4, -18, `A knight in full plate armour drops heavily to one knee on stone, armour plates clattering together, then stillness. No voice, no blood. ${DRY}`],
   take: [0.9, -20, `A steel weapon lifted out of a brass stand: a crisp metallic slide and a short bright shimmer. ${DRY}`],

@@ -91,8 +91,18 @@ export function build(spec) {
   const inGate = (a) => gates.some((g) => Math.abs(wrap(a - g.a)) < g.half);
   map.inGate = inGate;
   map.blocked = (x, z) => { if (map.at(map.tx(x), map.ty(z))) return true; const d = hypot(x, z); return d > r && d < r + th && !inGate(atan2(x, z)); };
-  /** can a point at a see a point at b? Sampled every 25 cm, finer than any wall. */
-  map.clear = (ax, az, bx, bz) => { const n = Math.ceil(hypot(bx - ax, bz - az) / 0.25); for (let k = 1; k < n; k++) if (map.blocked(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false; return true; };
+  /** how far a ray gets before stone, `far` at most: from tile edge to tile edge, then the two stretches inside the ring wall, felt along for a gate */
+  map.ray = (x, z, dx, dz, far) => {
+    let tx = map.tx(x), ty = map.ty(z), t = 0; const sx = dx > 0 ? 1 : -1, sy = dz > 0 ? -1 : 1, ix = dx ? Math.abs(TILE / dx) : 1e9, iy = dz ? Math.abs(TILE / dz) : 1e9;
+    let nx = dx ? (X(tx + (dx > 0 ? 1 : 0)) - x) / dx : 1e9, ny = dz ? (Z(ty + (dz > 0 ? 0 : 1)) - z) / dz : 1e9;
+    while (t < far) { if (nx < ny) (t = nx), (nx += ix), (tx += sx); else (t = ny), (ny += iy), (ty += sy); if (t < far && map.at(tx, ty)) { far = t; break; } }
+    const b = x * dx + z * dz, c = x * x + z * z, o = b * b - c + (r + th) * (r + th); if (o <= 0) return far;
+    const q = Math.sqrt(o), n = b * b - c + r * r, p = n > 0 ? Math.sqrt(n) : 0;
+    for (let s = 0; s < 2; s++) { const from = s ? p - b : -b - q, to = Math.min(far, s ? q - b : -b - p); for (let k = Math.max(0, from) + 0.01; k < to; k += 0.12) if (!inGate(atan2(x + dx * k, z + dz * k))) return k; }
+    return far;
+  };
+  /** can a point at a see a point at b? */
+  map.clear = (ax, az, bx, bz) => { const d = hypot(bx - ax, bz - az); return d < 1e-6 || map.ray(ax, az, (bx - ax) / d, (bz - az) / d, d) >= d; };
   /** can a knight walk it in a straight line? */
   map.walk = (ax, az, bx, bz) => { const d = hypot(bx - ax, bz - az) || 1, sx = ((bz - az) / d) * 0.48, sz = (-(bx - ax) / d) * 0.48; return map.clear(ax + sx, az + sz, bx + sx, bz + sz) && map.clear(ax - sx, az - sz, bx - sx, bz - sz); };
   /** push a circle out of the stone, in place */

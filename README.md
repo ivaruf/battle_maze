@@ -12,11 +12,16 @@ Two teams of 1, 2, 4 or 6; you and bots; three minutes; most knights felled wins
 | Take gear | E | tap the sign over the stand |
 | Menu / one step back | Escape | the three bars |
 
+**Perfect guard:** raise it as the shield over an attacker lights up. It costs you nothing and throws them off balance.
+Pressing guard also calls off a blow of your own that has not fallen yet. You see what your knight sees: what is behind a
+wall is dark, friend, foe and gear alike, but you can hear it.
+
 Sword: quick. Axe: wide, slow, two-handed (no shield). Mace: short, breaks a guard. Shield: covers the side you face.
 
 No build step. Serve the hub over HTTP and open `/battle_maze/`. Babylon.js comes from a CDN with `vendor/` behind it.
 
-- `node tools/sim-smoke.mjs` checks the map, the duel rules, 42 bot matches and a replay.
+- `node tools/sim-smoke.mjs` checks the map, lines of sight, the duel rules, 42 bot matches, a replay, and that a
+  slow-handed stand-in player (`tools/stand-in.mjs`) finds Easy, Medium and Hard in that order. It prints K_visible.
 - `?seed=123` plays a given match. `battleMaze.trace()` in the console returns the match so far as JSON (options,
   your intentions tick by tick, confirmed events). Nothing leaves the device.
 - `python3 tools/make-icons.py` draws the icons; `node tools/audio/eleven.mjs` makes missing sounds (costs credits).

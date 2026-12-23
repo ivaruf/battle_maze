@@ -9,6 +9,17 @@ const COMMON = `
   float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
   float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y*2., 4.), b = mod(q.x*3. + q.y, 4.); return (a*4. + b + .5) / 16.; }
+  #ifdef FOG
+  // what your knight sees (sight.js): 1 in the open, 0 behind stone. past lets a wall's own top count as seen
+  uniform sampler2D sight; uniform vec3 hero; uniform float open;
+  float reach(float a){ vec4 s = texture2D(sight, vec2(a, .5)); return (s.r*65280. + s.g*255.)/65535.*32.; }
+  uniform vec2 half_;
+  float inSight(vec3 p, float past){ vec2 v = p.xz - hero.xz; float d = length(v), a = atan(v.x, v.y)/6.28318 + .5, w = 1./720., s = 0.;
+    for (int i = -2; i <= 2; i++) s += 1. - smoothstep(0., .25, d - reach(a + float(i)*w*.8) - past);
+    vec2 q = abs(p.xz) - half_; float sea = smoothstep(-.2, .1, max(q.x, q.y)); // the rocks outside the walls are nobody's secret
+    return mix(1., max(s/5.*(1.-smoothstep(23.,27.,d)), sea*.8), open); }
+  vec3 unseen(vec3 c, float v, float keep){ float g = dot(c, vec3(.3,.55,.15)); return mix(mix(vec3(g), c, .45)*vec3(.55,.74,1.)*keep, c, v); }
+  #endif
   vec3 lit(vec3 base, vec3 N, vec3 V, float metal){
     float up = N.y*.5+.5, sun = max(dot(N, SUN), 0.), front = max(dot(N, normalize(vec3(.25,.5,-.8))), 0.);
     vec3 light = mix(vec3(.34,.38,.5), vec3(.62,.72,.84), up) + vec3(1.,.86,.62)*sun*.72 + vec3(.3,.26,.24)*front;
@@ -45,8 +56,11 @@ const FRAG = `precision highp float;
   #ifdef TINT
   varying vec4 vTint;
   #endif
-  uniform vec3 eye; uniform vec3 hero; uniform mat4 viewProjection; uniform vec2 screen; uniform float open;
+  uniform vec3 eye; uniform mat4 viewProjection; uniform vec2 screen;
   ${COMMON}
+  #ifndef FOG
+  uniform vec3 hero; uniform float open;
+  #endif
   void main(){
     vec3 base = vC.rgb, N = normalize(vN), V = normalize(eye - vP); float flash = 0.;
     #ifdef TINT
@@ -68,9 +82,12 @@ const FRAG = `precision highp float;
     }
     vec3 c = lit(base, N, V, vM.x);
     c = mix(c, vec3(1.,.97,.86), min(flash,1.)*.75);
+    #ifdef FOG
+    float top = smoothstep(1.7, 1.95, vP.y); c = unseen(c, inSight(vP + N*.05, mix(.2, 1.75, top)), mix(.16, .36, top));
+    #endif
     gl_FragColor = vec4(c,1.);
   }`;
-const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform vec2 half_; uniform vec2 ring; uniform sampler2D baked; uniform sampler2D seen; uniform sampler2D sunmap; uniform float fog;
+const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform vec2 ring; uniform sampler2D baked; uniform sampler2D sunmap;
   ${COMMON}
   void main(){
     vec2 p = vP.xz; float d = length(p); vec3 c;
@@ -87,7 +104,7 @@ const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform
     c *= .93+.14*noise(p*2.1); c *= .97+.06*noise(p*17.);
     vec2 t = vec2(vP.x/half_.x, vP.z/half_.y)*.5+.5; float sh = texture2D(baked, t).r;
     c *= mix(vec3(.4,.45,.62), vec3(1.08,1.02,.94), sh);
-    float v = texture2D(seen, t).r; c = mix(c*mix(vec3(.5,.58,.74), vec3(1.), v), c, 1.-fog);
+    c = unseen(c, inSight(vP, .1), .16);
     gl_FragColor = vec4(c,1.);
   }`;
 const SEA = `precision highp float; varying vec3 vP; uniform float time; uniform vec2 half_; ${COMMON}
@@ -113,7 +130,7 @@ const GLOW = {
   halo: `float r = length(vU*2.-1.); gl_FragColor = vec4(vTint.rgb, vTint.a*pow(max(1.-r,0.),2.2));`,
   spark: `vec2 q = vU*2.-1.; gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), max(1.-abs(q.x)*2.,0.)*.8), vTint.a*max(1.-abs(q.x),0.)*smoothstep(1.,.2,abs(q.y)));`,
   // vU.x runs along the cut, .y outwards; the bright edge is where the blade is now
-  sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); if (k > .5) { float e = max(smoothstep(.93,.99,vU.y), max(smoothstep(.03,.0,vU.x), smoothstep(.97,1.,vU.x))); a = (.16+.5*e)*smoothstep(0.,.3,p); } gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), k > .5 ? 0. : .55*tail), a*.8);`,
+  sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); if (k > .5) { float e = max(smoothstep(.93,.99,vU.y), max(smoothstep(.03,.0,vU.x), smoothstep(.97,1.,vU.x))); a = (.5+.5*e)*smoothstep(0.,.3,p); } gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), k > .5 ? 0. : .55*tail), a*.8);`,
   ring: `vec2 q = vU*2.-1.; float r = length(q), a = atan(q.x,q.y); float b = smoothstep(.62,.66,r)*(1.-smoothstep(.74,.78,r))*step(.32, abs(a)); float tip = step(.7,q.y)*step(abs(q.x),(1.-q.y)*.75); gl_FragColor = vec4(vTint.rgb, vTint.a*max(max(b,tip), .16*(1.-smoothstep(.5,.66,r))));`,
 };
 
@@ -125,11 +142,11 @@ export function createPaint(scene) {
   };
   const A = ["position", "normal", "color", "uv", "uv2"];
   const out = {
-    stone: make("bmStone", VERT, FRAG, A, [], ["#define HOLE"]),
-    solid: make("bmSolid", VERT, FRAG, A, [], ["#define HOLE"]),
+    stone: make("bmStone", VERT, FRAG, A, ["half_"], ["#define HOLE", "#define FOG"], ["sight"]),
+    solid: make("bmSolid", VERT, FRAG, A, ["half_"], ["#define HOLE", "#define FOG"], ["sight"]),
     knight: make("bmKnight", VERT, FRAG, [...A, "tint"], [], ["#define TINT"]),
     flag: make("bmFlag", VERT, FRAG, [...A, "tint"], [], ["#define TINT", "#define FLAG", "#define HOLE"]),
-    floor: make("bmFloor", FLAT_V, FLOOR, ["position"], ["half_", "ring", "fog"], [], ["baked", "seen", "sunmap"]),
+    floor: make("bmFloor", FLAT_V, FLOOR, ["position"], ["half_", "ring"], ["#define FOG"], ["baked", "sight", "sunmap"]),
     sea: make("bmSea", FLAT_V, SEA, ["position"], ["half_"]),
   };
   out.flag.backFaceCulling = false;

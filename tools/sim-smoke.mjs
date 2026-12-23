@@ -5,7 +5,9 @@ import fs from "node:fs";
 import { createMatch, replay, theMap } from "../js/sim/match.js";
 import { validate } from "../js/sim/map.js";
 import { createWorld } from "../js/sim/world.js";
-import { WEAPONS } from "../js/config.js";
+import { WEAPONS, KNIGHT } from "../js/config.js";
+import { inSight } from "../js/sim/sight.js";
+import { trial } from "./stand-in.mjs";
 
 const map = theMap(), v = validate(map);
 assert.deepEqual(v.bad, [], "the authored map passes");
@@ -18,9 +20,12 @@ const duel = () => { const w = createWorld(map, { seed: 1, roster: [{ team: 0 },
 const run = (w, n, f) => { const all = []; for (let i = 0; i < n; i++) all.push(...w.step(f(i))); return all; };
 { const { w, b } = duel(); const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, null]); assert.equal(e.filter((x) => x.type === "hit").length, 1, "one swing, one hit"); assert.equal(b.hp, 100 - WEAPONS.sword.damage); }
 { const { w, b } = duel(); b.z = 3.2; const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, null]); assert(!e.some((x) => x.type === "hit"), "out of reach is a miss"); }
-{ const { w, b } = duel(); b.shield = true; run(w, 3, () => [null, { aim: Math.PI, guard: true }]); const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, { aim: Math.PI, guard: true }]); assert(e.some((x) => x.type === "block") && b.hp === 100, "a shield in front takes it"); }
+{ const { w, b } = duel(); b.shield = true; run(w, KNIGHT.parry + 1, () => [null, { aim: Math.PI, guard: true }]); const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, { aim: Math.PI, guard: true }]); assert(e.some((x) => x.type === "block") && b.hp === 100, "a shield in front takes it"); }
+{ const { w, a, b } = duel(); const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, { aim: Math.PI, guard: i > 3 }]); assert(e.some((x) => x.type === "parry") && b.hp === 100 && b.guard === 100 && a.state === "stagger", "a guard raised just in time throws the attacker open"); }
+{ const { w, a, b } = duel(); const e = run(w, 16, (i) => [{ aim: 0, attack: i === 0, guard: i > 3 }, null]); assert(e.some((x) => x.type === "swing") && b.hp === 100 && a.up > 0, "pressing guard calls off a blow that has not fallen"); }
+{ let n = 0; for (let i = 0; i < 9000; i++) { const f = (k) => ((i * k) % 1) - 0.5, ax = f(0.618034) * map.halfW * 2, az = f(0.754878) * map.halfH * 2, bx = ax + f(0.569840) * 30, bz = az + f(0.324718) * 30; if (map.blocked(ax, az) || map.blocked(bx, bz) || !map.clear(ax, az, bx, bz)) continue; n++; for (let t = 0.02; t < 0.99; t += 0.02) { const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (map.blocked(x, z)) assert(Math.abs(Math.hypot(x, z) - map.r - map.th / 2) < map.th / 2 + 0.01 && [-0.1, 0.1].some((o) => map.inGate(Math.atan2(x, z) + o / map.r)), `sight goes through stone at ${x}, ${z}`); } } assert(n > 500, "enough open lines tried"); }
 { const { w, b } = duel(); b.shield = true; b.yaw = 0; const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, { aim: 0, guard: true }]); assert(e.some((x) => x.type === "hit") && b.hp < 100, "and does nothing from behind"); }
-{ const { w, a, b } = duel(); b.shield = true; a.weapon = "mace"; const e = run(w, 60, (i) => { b.z = Math.min(b.z, a.z + 1.7); return [{ aim: 0, attack: true }, { aim: Math.PI, guard: true }]; }); assert(e.some((x) => x.type === "break"), "a mace breaks a guard"); }
+{ const { w, a, b } = duel(); b.shield = true; a.weapon = "mace"; run(w, KNIGHT.parry + 1, () => [null, { aim: Math.PI, guard: true }]); const e = run(w, 60, (i) => { b.z = Math.min(b.z, a.z + 1.7); return [{ aim: 0, attack: true }, { aim: Math.PI, guard: true }]; }); assert(e.some((x) => x.type === "break"), "a mace breaks a guard"); }
 { const { w, a, b } = duel(); a.hp = b.hp = 10; const e = run(w, 14, (i) => [{ aim: 0, attack: i === 0 }, { aim: Math.PI, attack: i === 0 }]); assert.equal(e.filter((x) => x.type === "defeat").length, 2, "two can fell each other"); assert.deepEqual(w.score, [1, 1]); }
 
 // whole matches
@@ -36,6 +41,10 @@ for (const [perTeam, skill, n] of [[1, "normal", 12], [4, "easy", 6], [4, "norma
   if (skill === "normal" && perTeam === 4) { sum.games++; w.result.winner === null ? sum.draws++ : sum.wins[w.result.winner]++; sum.defeats += falls; sum.centre += mid; sum.first.push(first / 30); }
   if (g === 0) console.log(`${perTeam} v ${perTeam} ${skill}: score ${w.score.join("-")}, first hit ${(first / 30).toFixed(1)} s, ${mid} of ${falls} defeats in the arena`);
 }
+// what one knight can see, the number a peer's interest set starts from
+for (const perTeam of [4, 6]) { const seen = [], out = new Set(); for (let g = 0; g < 4; g++) { const m = createMatch({ seed: 60 + g * 7717, perTeam, humans: [] }), w = m.world; while (w.phase !== "over") { m.step(); if (w.tick % 30 === 0 && w.phase === "fight") for (const k of w.knights) if (k.alive) seen.push(inSight(w, k, out).size); } } seen.sort((a, b) => a - b); const p = (q) => seen[Math.floor((seen.length - 1) * q)]; console.log(`K_visible, bots, ${perTeam * 2} knights: p50 ${p(0.5)}, p95 ${p(0.95)}, max ${p(1)} of ${perTeam * 2 - 1}`); }
+// a player with ordinary hands must find the settings in order, and guarding must be worth the bother
+{ const [easy, normal, hard] = ["easy", "normal", "hard"].map((s) => trial(createMatch, 2, s, 10)); console.log("a stand-in player, 2 v 2:", [easy, normal, hard].map((r) => `${r.skill} ${r.kills}-${r.falls}`).join(", ")); assert(easy.ratio > normal.ratio && normal.ratio > hard.ratio && normal.ratio > 1 && normal.blocked > 0.15, "the difficulties are in order"); }
 // a replay from the seed and the human's intentions alone
 { const m = createMatch({ seed: 7, perTeam: 4, humans: [0], ticks: 1500 }), hand = (i) => ({ 0: { mx: Math.sin(i / 40), mz: Math.cos(i / 23), aim: i / 9, attack: i % 17 === 0, guard: i % 50 > 40, take: i % 11 === 0 } }); for (let i = 0; m.world.phase !== "over"; i++) m.step(hand(i));
   const r = replay(m.options, JSON.parse(JSON.stringify(m.log))); while (r.world.phase !== "over") r.step(); assert.equal(r.world.hash(), m.world.hash(), "the replay ends the same"); assert.equal(r.world.eventId, m.world.eventId); }

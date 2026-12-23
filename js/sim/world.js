@@ -12,7 +12,7 @@
  * confirmed ones.
  */
 import { sin, cos, atan2, asin, hypot, decay } from "./trig.js";
-import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH } from "../config.js";
+import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS } from "../config.js";
 import { createRng } from "./rng.js";
 
 const TAU = Math.PI * 2;
@@ -26,7 +26,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     score: map.spawns.map(() => 0),
     knights: roster.map((r, id) => ({
       id, team: r.team, name: r.name, bot: r.bot ?? null, x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, yaw: 0, alive: false, hp: 0, guard: 0,
-      weapon: "sword", shield: false, state: "none", t: 0, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, dealt: [],
+      weapon: "sword", shield: false, state: "none", t: 0, wind: 0, held: false, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, dealt: [],
     })),
     stands: map.stands.map((s) => ({ ...s, back: 0 })),
   };
@@ -60,7 +60,10 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
       else if (k.state === "active") set(k, "recover", W.recover);
       else set(k, "none", 0);
     }
-    if (k.state === "none" && k.buffer > 0) { k.buffer = 0; k.up = 0; k.safe = 0; set(k, "windup", W.windup); say("swing", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw }); }
+    // pressing guard calls off a blow that has not fallen yet, and the tail of one that has: a guard asked for comes
+    if (i.guard && !k.held && (k.state === "windup" || (k.state === "recover" && k.t <= W.recover / 2))) { set(k, "none", 0); k.buffer = 0; }
+    k.held = !!i.guard;
+    if (k.state === "none" && k.buffer > 0) { k.buffer = 0; k.up = 0; k.safe = 0; k.wind = W.windup + (SKILLS[k.bot]?.tell ?? 0); set(k, "windup", k.wind); say("swing", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw }); }
     k.up = k.state === "none" && i.guard && k.guard > 0 ? k.up + 1 : 0;
     if (k.quiet > KNIGHT.guardWait && !k.up) k.guard = Math.min(KNIGHT.guard, k.guard + KNIGHT.guardBack * DT);
     if (k.quiet > KNIGHT.healWait) k.hp = Math.min(KNIGHT.hp, k.hp + KNIGHT.heal * DT);
@@ -97,6 +100,9 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     for (const { k, o, W, ux, uz, block } of found) {
       const at = { who: k.id, whom: o.id, weapon: k.weapon, x: o.x - ux * 0.45, z: o.z - uz * 0.45, yaw: k.yaw };
       o.quiet = 0; k.quiet = Math.min(k.quiet, KNIGHT.guardWait);
+      if (block && !o.bot && o.up <= KNIGHT.parry) { // perfect: it costs nothing and throws the attacker open. Bots never do it; it would be unfair in their hands
+        o.guard = Math.min(KNIGHT.guard, o.guard + 25); k.vx -= ux * 9; k.vz -= uz * 9; k.up = 0; k.buffer = 0; set(k, "stagger", KNIGHT.parried); say("parry", at); continue;
+      }
       if (block) {
         o.guard -= W.guard * (o.shield ? 1 : BARE_GUARD); o.vx += ux * W.push * 0.5; o.vz += uz * W.push * 0.5; k.vx -= ux * 5; k.vz -= uz * 5;
         if (o.guard <= 0) { o.guard = 0; o.up = 0; set(o, "stagger", KNIGHT.stagger); say("break", at); } else say("block", { ...at, guard: Math.round(o.guard), shield: o.shield });
