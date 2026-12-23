@@ -7,18 +7,50 @@ you take the shortcut or go back for the shield?*
 
 | Step in the brief | State |
 | --- | --- |
-| 1. Conventions, 2. one duel, 3. one complete match | built: this checkpoint |
+| 1. Conventions, 2. one duel, 3. one complete match | built |
+| A larger maze full of raiders, levels, then the face-off (Ivar, 2026-12-23) | built: this checkpoint (v0.4.0) |
 | Roles (Ivar, 2026-12-23: tank, damage, healer) | the mage and the arena's cover are built; next the guardian, then the healer |
-| 4. Gold Rush, Hardcore Labyrinth, free-for-all, 3 to 8 teams, PvE, generated mazes | not started |
+| 4. Gold Rush, Hardcore Labyrinth, free-for-all, 3 to 8 teams, PvE | not started. Generated mazes: built, `maze.js` |
 | 5. Swarm baseline and trace format | only `battleMaze.trace()`; the format is to be settled with Astra |
 
 ## Files
 
-- `js/sim/` is the game: 30 ticks a second, no DOM, no clock, no `Math.sin`. `map.js` (format, the authored map,
-  validation, paths), `world.js` (rules), `bots.js`, `match.js` (a world with its bots, and the tape), `trig.js`.
+- `js/sim/` is the game: 30 ticks a second, no DOM, no clock, no `Math.sin`. `maze.js` (a maze from a number), `map.js` (format,
+  validation, paths), `mobs.js` (the raiders), `world.js` (rules), `bots.js`, `match.js` (a world with its bots, and the tape), `trig.js`.
 - `js/render/` only shows it. `paint.js` shaders, `arena.js` stone and light, `knights.js` poses, `scene.js` camera and
-  sparks, `overlay.js` health bars and the rings that show a fight you cannot see.
+  sparks, `chart.js` the map in the corner, `overlay.js` health bars and the rings that show a fight you cannot see.
 - `js/main.js` joins hands, simulation, picture, sound and screens. `js/config.js` holds every tunable number.
+
+## The maze, the raiders and the swarm (v0.4.0)
+
+Ivar: a bigger maze filled with mobs much weaker than the players, levels on the way, and in the end the other team, with
+Gopher Swarm as the later backend. Nothing is networked yet. What was chosen with it in mind:
+
+- **The maze is one integer.** 37 x 25 cells, point symmetric, the same on every machine. It replaced the hand-drawn map (in
+  git at 6ffbf4c). Each visit gets a maze of its own, kept while the page is open, so its roads can be learned.
+- **The camp is the unit of ownership.** A camp reads only itself and the knights within 26 m, has a random stream of its own,
+  and sleeps when nobody is near. So one nearby peer could run it and tell only the others nearby. Not settled: who owns it,
+  how it is handed over when that peer leaves, and how a cheating owner is noticed.
+- **The two halves load a network differently.** In the maze each knight has few others and many raiders in sight; when the
+  gates sink the raiders are gone, just as the knights come together and K rises.
+- **Experience for the whole side is a small event, not a stream.** Near a kill 70 % each, the rest of the side 20 %.
+- **The corner map shows only what you have seen yourself**, so it asks for nothing about friends behind walls.
+
+The rest of it:
+
+- **Raiders are people**: quilted coats, kettle hats, the camp's strength in the colour of the coat. When the gates sink they lay
+  down their arms. That is also what makes the two sides meet: before, bots went on chasing raiders for a minute or two.
+- **A level gives damage and health alike** (7 % of each), so a duel between equals is as long at 10 as at 1. A felled knight is
+  worth most to whoever is below them; at first it was worth more the higher they were, and the leaders ran away with it.
+- **After the gates open you return in a hall by your own gate, after 4 s.** With the 0.8 s of the maze the felled were back at
+  once and everybody fought two at a time.
+
+Numbers, bots and a stand-in, no person: 178 to 202 raiders in 50 camps. 4 v 4 on Medium: level 6 to 10 as the gates open, 2.2
+apart in a match, first blow between the sides 5 s later, 5.6 falls to raiders. K_visible of knights: 8 fighters median 1, p95 5, at worst 7 of 7; 12 fighters median 2, p95 7, at worst 11 of 11; in the
+arena still 4 and 5. Raiders in sight: p95 6 and 5. Knights near an awake camp: median 2, p95 4 and 6. Sides over 360 matches: 159 to 164, 37 draws.
+Stand-in at level 1, alone: first camps 24 of 24 as a knight, 22 of 24 as a mage; a captain 7 of 24. 2 v 2 in the arena: Easy 28-4,
+Medium 29-7, Hard 12-32, so Hard is harder than in v0.3 (27-43). No real phone has been measured. Headless frame rates say
+nothing here: with every mesh off, old and new both ran at 15 fps.
 
 ## Decisions worth knowing
 

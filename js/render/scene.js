@@ -7,10 +7,10 @@
 import { createPaint } from "./paint.js";
 import { createArena } from "./arena.js";
 import { createKnights } from "./knights.js";
-import { Crowd } from "./kit.js";
+import { Crowd, Geo, C } from "./kit.js";
 import { QUALITY_LEVELS, TEAMS, WEAPONS } from "../config.js";
 
-const light = (e) => e.weapon === "sword" || e.weapon === "staff";
+const light = (e) => ["sword", "staff", "cudgel", "javelin"].includes(e.weapon);
 const PITCH = 0.98, FOV = 0.5, BITS = 460;
 
 export function createScene(canvas, map, level) {
@@ -44,16 +44,18 @@ export function createScene(canvas, map, level) {
 
   /* ---------- bolts: light in the caster's colour, more of it on the floor below, a wake behind ---------- */
   const orb = quad("bolt", paint.orb), pool = quad("bolt-light", paint.blob); pool.mesh.alphaIndex = 2; let wake = 0;
+  const shaft = new Geo(); shaft.turned(6, [[-0.75, 0.024], [0.62, 0.028]], { c: [0.5, 0.33, 0.19] }); shaft.turned(4, [[0.6, 0.07], [0.72, 0.075], [0.95, 0.005]], { c: C.steel, metal: 0.8 }); const flying = new Crowd(shaft.mesh("flying", scene, paint.knight), 24);
   function drawBolts(world, dt, time, part, sees) {
     wake += dt; const puffs = wake > 0.022; if (puffs) wake = 0;
     for (const b of world.bolts) {
       const W = WEAPONS[b.weapon], x = b.px + (b.x - b.px) * part, z = b.pz + (b.z - b.pz) * part; if (b.done || !sees(x, z)) continue;
+      if (W.thrown) { m[0] = b.dz * 1.15; m[1] = 0; m[2] = -b.dx * 1.15; m[4] = b.dx * 1.15; m[5] = 0; m[6] = b.dz * 1.15; m[8] = 0; m[9] = 1.15; m[10] = 0; m[12] = x; m[13] = 1.1; m[14] = z; flying.put(m, 1, 1, 1, 1); continue; }
       const s = W.size * 2.1 * (1 + 0.07 * Math.sin(time * 40 + b.id * 2)), rgb = TEAMS[b.team].rgb, c = Math.cos(PITCH) * s, n = Math.sin(PITCH) * s;
       m[0] = s; m[1] = m[2] = m[4] = m[8] = 0; m[5] = c; m[6] = n; m[9] = n; m[10] = -c; m[12] = x; m[13] = 1.05; m[14] = z; orb.put(m, ...rgb, W.blast ? 2 : 1);
       m[0] = 1.5; m[1] = m[2] = m[4] = m[5] = 0; m[6] = 1.5; m[8] = 0; m[9] = 1; m[10] = 0; m[12] = x; m[13] = 0.06; m[14] = z; pool.put(m, ...rgb, 0.55);
       if (puffs && dt) { bit(x - b.dx * 0.2, 1.05, z - b.dz * 0.2, b.dx * 2, 0, b.dz * 2, 0.26, s * 0.55, 3, W.blast && Math.random() < 0.5 ? 0 : 2 + b.team); if (W.blast || Math.random() < 0.35) bit(x, 1.05, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.3, 0.05, 0, W.blast ? 0 : 2 + b.team); }
     }
-    orb.flush(); pool.flush();
+    orb.flush(); pool.flush(); flying.flush();
   }
 
   const v0 = new BABYLON.Vector3(), id = BABYLON.Matrix.Identity(), out = new BABYLON.Vector3();
@@ -70,8 +72,10 @@ export function createScene(canvas, map, level) {
       if (e.type === "parry") { burst(e.x, 1.15, e.z, e.yaw + Math.PI, 30, 9, 4); bit(e.x, 1.15, e.z, 0, 0, 0, 0.24, 2.6, 2, 4); if (me) shake = Math.max(shake, 0.22); }
       if (e.type === "break") { burst(e.x, 1.1, e.z, e.yaw, 24, 8, 4); puff(e.x, e.z, 5); if (me) shake = Math.max(shake, 0.32); }
       if (e.type === "defeat") { puff(e.x, e.z, 8, 0.5); if (me) shake = Math.max(shake, 0.26); }
-      if (e.type === "cast") { const t = 2 + stage.knights[e.who].team; burst(e.x + Math.sin(e.yaw) * 0.8, 1.1, e.z + Math.cos(e.yaw) * 0.8, e.yaw, 6, 4, t); }
-      if (e.type === "burst") { const hot = !!WEAPONS[e.weapon].blast, t = 2 + stage.knights[e.who].team; burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
+      if (e.type === "cast" && !WEAPONS[e.weapon].thrown) { const t = 2 + stage.units[e.who].team; burst(e.x + Math.sin(e.yaw) * 0.8, 1.1, e.z + Math.cos(e.yaw) * 0.8, e.yaw, 6, 4, t); }
+      if (e.type === "burst") { const hot = !!WEAPONS[e.weapon].blast, t = WEAPONS[e.weapon].thrown ? 1 : 2 + stage.units[e.who].team; burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
+      if (e.type === "slain") puff(e.x, e.z, 5, 0.4);
+      if (e.type === "level") { for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; bit(e.x + Math.sin(a) * 0.7, 0.2, e.z + Math.cos(a) * 0.7, Math.sin(a) * 1.4, 6 + Math.random() * 5, Math.cos(a) * 1.4, 0.5 + Math.random() * 0.4, 0.08, 0, 4); } bit(e.x, 0.8, e.z, 0, 0, 0, 0.45, 2.4, 2, 4); }
       if (e.type === "take") burst(e.x, 1.2, e.z, 0, 12, 3, 4);
       if (e.type === "spawn") puff(e.x, e.z, 6, 0.5);
     },
@@ -83,12 +87,12 @@ export function createScene(canvas, map, level) {
     mind: (i) => knights.mind[i],
     /** view: { mine, aim, ax, az, sees, attract, win } */
     frame(dt, time, part, view) {
-      knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot);
+      knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot, cx, cz);
       const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
       if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else { spin += dt * 0.07; const f = knights.crowded(); (tx = f[0] + Math.sin(spin) * 1.5 + (wide > 1.1 ? -4.5 : 0)), (tz = f[1] + (wide > 1.1 ? 0 : -8.5)), (td = wide > 1 ? 27 : 30); }
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
       const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
-      arena.look(hero); drawBolts(stage, dt, time, part, view.open); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
+      arena.look(hero, stage.shut, dt); drawBolts(stage, dt, time, part, view.open); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
     },
   };
 }

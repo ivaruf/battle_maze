@@ -11,39 +11,52 @@
  * BOLTS from a staff are things in the world (w.bolts), so everyone can see one coming, step aside, take it on a guard,
  * or with a perfect guard send it back to whoever cast it.
  *
+ * w.units is everybody: the knights first, then the raiders of every camp (mobs.js), under the same rules of blow, guard
+ * and bolt. An id is a place in w.units. w.live is who takes part this tick: a sleeping camp does not.
+ *
+ * TWO HALVES. While w.shut the arena is barred and both sides grow in the maze; then the gates sink ("gates"), the
+ * raiders lay down their arms and are gone, and from then on you come back in the hall before your own gate. Felled knights score all along, raiders never do.
+ *
  * Every event has an id and a tick, and is said once. A drawn swing is only a swing; "hit", "defeat" and "end" are the
  * confirmed ones.
  */
 import { sin, cos, atan2, asin, hypot, decay } from "./trig.js";
-import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS, ROLES } from "../config.js";
+import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS, ROLES, LEVEL, MOBS, TIERS } from "../config.js";
 import { createRng } from "./rng.js";
+import { createCamps, posts } from "./mobs.js";
 
 const TAU = Math.PI * 2;
 export const wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 const IDLE = { mx: 0, mz: 0, aim: null, attack: false, guard: false, take: false };
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
-export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countdown = MATCH.countdown }) {
+export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve = 0, countdown = MATCH.countdown }) {
+  const unit = (o) => ({ bot: null, role: null, x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, yaw: 0, alive: false, hp: 0, guard: 0, might: 1, speed: 1, level: 1, xp: 0, slain: 0,
+    weapon: "sword", shield: false, state: "none", t: 0, wind: 0, held: false, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, ...o });
   const rng = createRng(seed), w = {
     map, seed, tick: 0, phase: "countdown", left: ticks, countdown, eventId: 0, events: [], result: null, bolts: [], boltId: 0,
+    shut: delve > 0, delve, live: [], camps: [],
     score: map.spawns.map(() => 0),
-    knights: roster.map((r, id) => ({
-      id, team: r.team, bot: r.bot ?? null, role: r.role ?? "knight", max: ROLES[r.role ?? "knight"].hp, x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, yaw: 0, alive: false, hp: 0, guard: 0,
-      weapon: "sword", shield: false, state: "none", t: 0, wind: 0, held: false, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, dealt: [],
-    })),
+    knights: roster.map((r, id) => { const R = ROLES[r.role ?? "knight"]; return unit({ id, team: r.team, bot: r.bot ?? null, role: r.role ?? "knight", max: R.hp, speed: R.speed }); }),
     stands: map.stands.map((s) => ({ ...s, back: 0 })),
   };
+  w.units = [...w.knights];
+  for (const c of map.camps) c.crew.forEach((kind, n) => {
+    const M = MOBS[kind], T = TIERS[c.tier], p = posts(map, c, n), yaw = rng() * TAU;
+    w.units.push(unit({ id: w.units.length, team: -1, kind, camp: c.id, tier: c.tier, max: M.hp * T.hp, hp: M.hp * T.hp, guard: KNIGHT.guard, alive: true, speed: M.speed, might: T.might, weapon: M.weapon, size: M.size, x: p.x, z: p.z, px: p.x, pz: p.z, yaw, home: { ...p, yaw }, foe: null, back: false, wait: 0 }));
+  });
+  const camps = createCamps(w, seed);
   const say = (type, data) => w.events.push({ id: w.eventId++, tick: w.tick, type, ...data });
 
   function spawn(k, first) {
-    const list = map.spawns[k.team], foes = w.knights.filter((o) => o.alive && o.team !== k.team);
+    const list = (w.shut || first ? map.spawns : map.halls)[k.team], foes = w.knights.filter((o) => o.alive && o.team !== k.team);
     let best = null, bs = -1e9;
     list.forEach((s, i) => {
       if (first && i !== w.knights.filter((o) => o.team === k.team).indexOf(k) % 6) return;
-      const foe = Math.min(22, ...foes.map((o) => hypot(o.x - s.x, o.z - s.z))), crowd = w.knights.some((o) => o.alive && hypot(o.x - s.x, o.z - s.z) < 1.4) ? 12 : 0;
-      const v = foe - crowd - (i > 5 ? 4 : 0) + rng() * 2; if (v > bs) (bs = v), (best = s);
+      const foe = Math.min(18, ...foes.map((o) => hypot(o.x - s.x, o.z - s.z))), crowd = w.knights.some((o) => o.alive && hypot(o.x - s.x, o.z - s.z) < 1.4) ? 12 : 0;
+      const v = foe - crowd + rng() * 2; if (v > bs) (bs = v), (best = s);
     });
-    Object.assign(k, { x: best.x, z: best.z, px: best.x, pz: best.z, vx: 0, vz: 0, yaw: best.yaw, alive: true, hp: k.max, guard: KNIGHT.guard, weapon: ROLES[k.role].weapon, shield: false, state: "none", t: 0, hits: [], buffer: 0, up: 0, quiet: 999, safe: first ? 0 : KNIGHT.safe, dealt: [] });
+    Object.assign(k, { x: best.x, z: best.z, px: best.x, pz: best.z, vx: 0, vz: 0, yaw: best.yaw, alive: true, hp: k.max, guard: KNIGHT.guard, weapon: ROLES[k.role].weapon, shield: false, state: "none", t: 0, hits: [], buffer: 0, up: 0, quiet: 999, safe: first ? 0 : KNIGHT.safe });
     say("spawn", { who: k.id, x: k.x, z: k.z });
   }
   for (const k of w.knights) spawn(k, true);
@@ -76,13 +89,13 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     if (k.quiet > KNIGHT.guardWait && !k.up) k.guard = Math.min(KNIGHT.guard, k.guard + KNIGHT.guardBack * DT);
     if (k.quiet > KNIGHT.healWait) k.hp = Math.min(k.max, k.hp + KNIGHT.heal * DT);
     let mx = num(i.mx), mz = num(i.mz); const l = hypot(mx, mz); if (l > 1) (mx /= l), (mz /= l);
-    const v = KNIGHT.speed * ROLES[k.role].speed * (k.up ? SLOW.guard : SLOW[k.state] ?? 1), e = 1 - decay(KNIGHT.accel * DT);
+    const v = KNIGHT.speed * k.speed * (k.up ? SLOW.guard : SLOW[k.state] ?? 1), e = 1 - decay(KNIGHT.accel * DT);
     k.vx += (mx * v - k.vx) * e; k.vz += (mz * v - k.vz) * e;
     k.x += k.vx * DT; k.z += k.vz * DT;
   }
 
   function jostle() {
-    const K = w.knights, push = K.map(() => [0, 0]);
+    const K = w.live, push = K.map(() => [0, 0]);
     for (let a = 0; a < K.length; a++) for (let b = a + 1; b < K.length; b++) {
       if (!K[a].alive || !K[b].alive) continue;
       const dx = K[b].x - K[a].x, dz = K[b].z - K[a].z, d = hypot(dx, dz), o = KNIGHT.r * 2 - d; if (o <= 0) continue;
@@ -97,40 +110,40 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     for (const b of w.bolts) {
       const W = WEAPONS[b.weapon], step = Math.min(b.left, b.v * DT); let far = map.ray(b.x, b.z, b.dx, b.dz, step), met = [];
       const stone = far < step;
-      for (const o of w.knights) {
+      for (const o of w.live) {
         if (!o.alive || o.team === b.team || o.safe > 0) continue;
         const rx = o.x - b.x, rz = o.z - b.z, along = rx * b.dx + rz * b.dz, side = Math.abs(rx * b.dz - rz * b.dx), R = KNIGHT.r + W.size; if (side >= R) continue;
         const half = Math.sqrt(R * R - side * side); if (along + half < 0) continue; const t = Math.max(0, along - half);
         if (t < far - 1e-9) (far = t), (met = [o]); else if (met.length && t - far <= 1e-9) met.push(o);
       }
       b.px = b.x; b.pz = b.z; b.x += b.dx * far; b.z += b.dz * far; b.left -= far;
-      const k = w.knights[b.who]; for (const o of met) found.push({ k, o, W, b, damage: W.damage, ux: b.dx, uz: b.dz, block: covered(o, o.x - b.dx, o.z - b.dz) });
+      const k = w.units[b.who]; for (const o of met) found.push({ k, o, W, b, damage: W.damage * k.might, ux: b.dx, uz: b.dz, block: covered(o, o.x - b.dx, o.z - b.dz) });
       if (!met.length && (stone || b.left <= 1e-9)) { b.done = true; if (stone || W.blast) spend(b, found, null); }
     }
   }
   /** a bolt ends here. One with a blast reaches further, but not round stone */
   function spend(b, found, but) {
     const W = WEAPONS[b.weapon], x = b.x - b.dx * 0.05, z = b.z - b.dz * 0.05; b.done = true; say("burst", { who: b.who, weapon: b.weapon, x, z, yaw: atan2(b.dx, b.dz) }); if (!W.blast) return;
-    for (const o of w.knights) {
+    for (const o of w.live) {
       const dx = o.x - x, dz = o.z - z, d = hypot(dx, dz); if (o === but || !o.alive || o.team === b.team || o.safe > 0 || d > W.blast.r + KNIGHT.r || !map.clear(x, z, o.x, o.z)) continue;
-      found.push({ k: w.knights[b.who], o, W, b, splash: true, damage: W.blast.damage, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, x, z) });
+      found.push({ k: w.units[b.who], o, W, b, splash: true, damage: W.blast.damage * w.units[b.who].might, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, x, z) });
     }
   }
 
   function blows() {
     const found = []; fly(found);
-    for (const k of w.knights) {
+    for (const k of w.live) {
       if (!k.alive || k.state !== "active") continue;
       const W = WEAPONS[k.weapon]; if (W.speed) continue;
-      for (const o of w.knights) {
+      for (const o of w.live) {
         if (!o.alive || o.team === k.team || o.safe > 0 || k.hits.includes(o.id)) continue;
         const dx = o.x - k.x, dz = o.z - k.z, d = hypot(dx, dz); if (d > W.reach + KNIGHT.r) continue;
         const slack = asin(Math.min(1, KNIGHT.r / Math.max(d, KNIGHT.r)));
         if (Math.abs(wrap(atan2(dx, dz) - k.yaw)) > W.arc / 2 + slack || !map.clear(k.x, k.z, o.x, o.z)) continue;
-        k.hits.push(o.id); found.push({ k, o, W, damage: W.damage, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, k.x, k.z) });
+        k.hits.push(o.id); found.push({ k, o, W, damage: W.damage * k.might, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, k.x, k.z) });
       }
     }
-    const felled = new Map();
+    const felled = new Map(), grown = [];
     for (const { k, o, W, b, damage, splash, ux, uz, block } of found) { // a blast adds to the list while it is read
       const at = { who: k.id, whom: o.id, weapon: b ? b.weapon : k.weapon, x: o.x - ux * 0.45, z: o.z - uz * 0.45, yaw: b ? atan2(ux, uz) : k.yaw };
       o.quiet = 0; k.quiet = Math.min(k.quiet, KNIGHT.guardWait);
@@ -147,18 +160,34 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
         if (o.guard <= 0) { o.guard = 0; o.up = 0; set(o, "stagger", KNIGHT.stagger); say("break", at); } else say("block", { ...at, guard: Math.round(o.guard), shield: o.shield });
         continue;
       }
-      o.hp -= damage; o.vx += ux * W.push; o.vz += uz * W.push; o.dealt.push({ who: k.id, tick: w.tick, damage });
-      if (o.state !== "stagger" && !(o.state === "active") && !(WEAPONS[o.weapon].windup > 8 && !WEAPONS[o.weapon].speed && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
-      say("hit", { ...at, damage, hp: Math.max(0, Math.round(o.hp)) });
+      const heavy = o.kind === "captain"; // too big to be thrown about, and not stopped by a cut: step aside, or guard
+      o.hp -= damage; o.vx += ux * W.push * (heavy ? 0.3 : 1); o.vz += uz * W.push * (heavy ? 0.3 : 1); if (o.kind && k.role && !o.back) o.foe = k.id;
+      if (!heavy && o.state !== "stagger" && !(o.state === "active") && !(WEAPONS[o.weapon].windup > 8 && !WEAPONS[o.weapon].speed && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
+      say("hit", { ...at, damage: Math.round(damage), hp: Math.max(0, Math.round(o.hp)) });
       if (o.hp <= 0) felled.set(o, [...(felled.get(o) ?? []), { k, damage, weapon: at.weapon }]);
     }
     for (const [o, by] of felled) { // the heaviest blow of the tick fells; equals share it, and a team scores once
       const top = Math.max(...by.map((b) => b.damage)), who = [...new Set(by.filter((b) => b.damage === top).map((b) => b.k))];
-      o.alive = false; o.back = KNIGHT.back; o.falls++; set(o, "none", 0); o.up = 0;
-      for (const k of who) k.kills++;
-      for (const t of new Set(who.map((k) => k.team))) w.score[t]++;
-      say("defeat", { whom: o.id, by: who.map((k) => k.id), weapon: by.find((b) => b.k === who[0]).weapon, x: o.x, z: o.z, score: [...w.score] });
+      o.alive = false; set(o, "none", 0); o.up = 0;
+      const teams = new Set(who.map((k) => k.team).filter((t) => t >= 0)), worth = (k) => (o.kind ? MOBS[o.kind].xp * TIERS[o.tier].xp : LEVEL.knight(o.level, k.level)), gain = [];
+      for (const t of teams) { const side = w.knights.filter((k) => k.team === t), by = side.filter((k) => who.includes(k) || (k.alive && hypot(k.x - o.x, k.z - o.z) < LEVEL.near)); for (const k of side) gain.push([k, Math.round(worth(k) * (!by.includes(k) ? LEVEL.far : by.length > 1 ? LEVEL.share : 1))]); }
+      grown.push(...gain);
+      if (o.kind) { for (const k of who) k.slain++; say("slain", { whom: o.id, kind: o.kind, by: who.map((k) => k.id), x: o.x, z: o.z, gain: gain.map(([k, n]) => [k.id, n]) }); continue; }
+      o.back = w.shut ? KNIGHT.back : KNIGHT.rest; o.falls++;
+      for (const k of who) if (k.role) k.kills++;
+      for (const t of teams) w.score[t]++;
+      say("defeat", { whom: o.id, by: who.map((k) => k.id), weapon: by.find((b) => b.k === who[0]).weapon, x: o.x, z: o.z, score: [...w.score], gain: gain.map(([k, n]) => [k.id, n]) });
     }
+    for (const [k, n] of grown) grow(k, n);
+  }
+
+  function grow(k, n) {
+    if (k.level >= LEVEL.top) return; k.xp += n;
+    while (k.level < LEVEL.top && k.xp >= LEVEL.need(k.level)) {
+      k.xp -= LEVEL.need(k.level); k.level++; k.might = 1 + LEVEL.might * (k.level - 1); k.max = Math.round(ROLES[k.role].hp * (1 + LEVEL.hp * (k.level - 1)));
+      if (k.alive) k.hp = Math.min(k.max, k.hp + k.max * LEVEL.heal); say("level", { who: k.id, level: k.level, x: k.x, z: k.z });
+    }
+    if (k.level >= LEVEL.top) k.xp = 0;
   }
 
   function takes(intents) {
@@ -186,16 +215,19 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
   w.step = (intents) => {
     w.events = [];
     if (w.phase === "over") return w.events;
-    w.tick++;
-    for (const k of w.knights) (k.px = k.x), (k.pz = k.z);
+    w.tick++; map.shut = w.shut; // the map is shared by every world on it, the bars are not
+    if (w.shut) camps.rouse();
+    w.live = w.units.filter((k) => k.role ? k.alive : k.alive && w.camps[k.camp].awake);
+    for (const k of w.units) (k.px = k.x), (k.pz = k.z);
     if (w.phase === "countdown") {
       for (const k of w.knights) { const a = intents[k.id]?.aim; if (Number.isFinite(a)) k.yaw = a; }
       if (--w.countdown <= 0) { w.phase = "fight"; say("start", {}); }
       return w.events;
     }
-    for (const k of w.knights) if (k.alive) act(k, intents[k.id] ?? IDLE);
+    const wish = w.live.map((k) => (k.role ? intents[k.id] ?? IDLE : camps.think(k))); w.live.forEach((k, i) => act(k, wish[i])); // everybody makes up their mind before anybody moves
     jostle(); blows(); takes(intents);
     for (const k of w.knights) if (!k.alive && --k.back <= 0) spawn(k, false);
+    if (w.shut && --w.delve <= 0) { w.shut = map.shut = false; for (const c of w.camps) for (const m of c.mobs) m.alive = false; say("gates", {}); }
     if (--w.left <= 0) {
       const top = Math.max(...w.score), won = w.score.flatMap((s, t) => (s === top ? [t] : []));
       w.phase = "over"; w.result = { winner: won.length === 1 ? won[0] : null, score: [...w.score] }; say("end", w.result); // an exact tie is a draw
@@ -203,6 +235,6 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, countd
     return w.events;
   };
   /** a fingerprint of everything that matters, for replays */
-  w.hash = () => { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ (Math.round(v * 1e4) | 0), 16777619); }; for (const k of w.knights) [k.x, k.z, k.yaw, k.hp, k.guard, k.t, k.kills, k.falls].forEach(add); for (const b of w.bolts) [b.x, b.z, b.who, b.left].forEach(add); w.score.forEach(add); add(w.eventId); return (h >>> 0).toString(16); };
+  w.hash = () => { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ (Math.round(v * 1e4) | 0), 16777619); }; for (const k of w.units) [k.x, k.z, k.yaw, k.hp, k.guard, k.t, k.kills, k.falls, k.level, k.xp].forEach(add); for (const b of w.bolts) [b.x, b.z, b.who, b.left].forEach(add); w.score.forEach(add); add(w.eventId); return (h >>> 0).toString(16); };
   return w;
 }

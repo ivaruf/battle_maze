@@ -7,7 +7,7 @@
     <script>
       try { if (localStorage.getItem("arcade.lang.v1") === "en") document.documentElement.lang = "en"; } catch (e) { /* bokmål */ }
     </script>
-    <meta name="description" content="A medieval melee in a stone labyrinth. Find a weapon in the lanes, choose your way in, and win the arena in the middle." />
+    <meta name="description" content="Grow strong among the raiders of a stone labyrinth, find your weapon, and face the other side when the gates to the arena open." />
     <meta name="theme-color" content="#0b2433" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -48,7 +48,9 @@
 
       <aside id="hud" hidden>
         <div id="scores"><span class="side cyan"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-10-6h5l5 5 5-5h5L0 8Z"/></svg><b id="s0">0</b></span><time id="clock">3:00</time><span class="side coral"><b id="s1">0</b><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8"/></svg></span></div>
-        <div id="me"><div class="bar hp" role="img"><i></i></div><div class="bar gd" role="img"><i></i></div><p id="gear"></p></div>
+        <p id="stage"></p>
+        <div id="me"><div class="bar hp" role="img"><i></i></div><div class="bar gd" role="img"><i></i></div><div id="growth"><b id="lv">1</b><div class="bar xp" role="img"><i></i></div></div><p id="gear"></p></div>
+        <canvas id="chart" aria-hidden="true"></canvas>
       </aside>
       <p id="toast" aria-live="polite"></p>
       <div id="call" hidden><p id="call-top"></p><p id="call-big"></p><p id="call-tip"></p></div>

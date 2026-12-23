@@ -36,6 +36,7 @@ export const KNIGHT = {
   flinch: 6, // ticks a clean hit takes from you
   safe: 45, // ticks of protection after a spawn; a swing gives it up
   back: 24, // ticks down before a knight is back at an outer spawn: long enough to see who did it
+  rest: 120, // the same once the gates are open: the hall is close, so the wait has to stand in for the walk
 };
 
 /*
@@ -51,6 +52,10 @@ export const WEAPONS = {
   axe: { damage: 42, guard: 34, reach: 2.05, arc: 3.7, windup: 11, active: 3, recover: 14, push: 8, lunge: 4, turn: 0.2, twoHands: true },
   mace: { damage: 34, guard: 62, reach: 1.6, arc: 1.2, windup: 9, active: 2, recover: 12, push: 9, lunge: 5, turn: 0.25 },
   staff: { damage: 22, guard: 22, speed: 15, range: 17, size: 0.28, windup: 11, active: 2, recover: 11, push: 16, turn: 0.6 },
+  // what the raiders carry: slow to fall and light, but for a captain's maul. `thrown` flies like a bolt and has no magic in it
+  cudgel: { damage: 8, guard: 10, reach: 1.45, arc: 1.3, windup: 15, active: 2, recover: 12, push: 3, lunge: 3, turn: 0.3 },
+  javelin: { damage: 9, guard: 10, speed: 13, range: 14, size: 0.14, windup: 20, active: 2, recover: 14, push: 3, turn: 0.5, thrown: true },
+  maul: { damage: 24, guard: 45, reach: 2.1, arc: 1.5, windup: 22, active: 3, recover: 18, push: 11, lunge: 5, turn: 0.15 },
   ember: { damage: 30, guard: 34, speed: 12, range: 17, size: 0.4, windup: 16, active: 2, recover: 16, push: 18, turn: 0.5, blast: { r: 2.4, damage: 13 } },
 };
 export const BARE_GUARD = 1.3;
@@ -60,7 +65,26 @@ export const STAND = { reach: 1.7, back: 12 * HZ };
 
 export const SIGHT = 27; // m; how far anyone sees along an open line (js/sim/sight.js)
 
-export const MATCH = { ticks: 180 * HZ, countdown: 3 * HZ };
+// delve: how long the arena's gates stay barred while both sides grow in the maze. ticks: the whole match.
+export const MATCH = { delve: 180 * HZ, ticks: 330 * HZ, countdown: 3 * HZ };
+
+/*
+ * Growing. A level gives might (damage) and health, the same share of both, so two knights of one level take as long to
+ * settle it at 10 as at 1. need() climbs, so whoever is behind catches up. Allies near a kill get `share` of it each,
+ * which is worth more in all than fighting apart; the rest of the side gets `far`, so nobody is left behind for good. A felled knight is worth
+ * most to whoever is below them: a way back, not a way to run off with the match.
+ */
+export const LEVEL = { top: 10, might: 0.07, hp: 0.07, heal: 0.4, near: 16, share: 0.7, far: 0.2, need: (level) => 40 + 24 * (level - 1), knight: (theirs, yours) => 15 + 20 * Math.max(0, theirs - yours) };
+
+// The raiders. A camp's tier multiplies health, blow and worth.
+export const MOBS = {
+  raider: { hp: 25, speed: 0.66, weapon: "cudgel", xp: 8, pause: [20, 55] },
+  thrower: { hp: 18, speed: 0.6, weapon: "javelin", xp: 9, pause: [45, 90] },
+  captain: { hp: 130, speed: 0.62, weapon: "maul", xp: 60, pause: [14, 34], size: 1.22 },
+};
+export const TIERS = [null, { hp: 1, might: 1, xp: 1, rgb: [0.72, 0.5, 0.24] }, { hp: 1.5, might: 1.35, xp: 1.6, rgb: [0.5, 0.34, 0.62] }, { hp: 2.1, might: 1.7, xp: 2.4, rgb: [0.23, 0.24, 0.3] }];
+// see and keep: metres at which a raider notices a knight, and loses them again. gang: how many strike at one knight at once
+export const CAMP = { wake: 26, beat: 6, refill: 45 * HZ, see: 10, keep: 15, leash: 14, gang: 2 };
 
 // Two teams for now; the shape is part of the identity, never the colour alone.
 export const TEAMS = [

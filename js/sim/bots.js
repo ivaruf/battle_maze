@@ -6,20 +6,21 @@
  * A mage keeps its distance and shoots; the others step aside from a bolt or take it on a guard, late like everything.
  *
  * What it wants, in order: finish the fight in front of it, back off when nearly beaten, fetch something from a stand on
- * the way, and otherwise go to the middle, because that is where the others are.
+ * the way, and otherwise clear camps on its own side while the gates are barred, wait in the hall as they are about to open,
+ * and then go to the middle, because that is where the others are.
  */
 import { sin, cos, atan2, hypot } from "./trig.js";
 import { SKILLS, WEAPONS, KNIGHT, HZ } from "../config.js";
 import { createRng } from "./rng.js";
 import { wrap } from "./world.js";
 
-const SIGHT = 15;
+const SIGHT = 15, MUSTER = 14 * HZ; // m; ticks before the gates open that a bot sets out for them
 
 export function createBots(world, seed) {
-  const { map } = world, minds = world.knights.map((k) => k.bot && { rng: createRng(seed * 31 + k.id * 7919 + 1), foe: null, goal: null, path: -1, look: 0, wait: 0, side: 1, swap: 0, saw: 0, block: false, gear: null, life: -1, off: 0, stuck: 0 });
+  const { map } = world, minds = world.knights.map((k) => k.bot && { rng: createRng(seed * 31 + k.id * 7919 + 1), foe: null, goal: null, path: -1, look: 0, wait: 0, side: 1, swap: 0, saw: 0, block: false, gear: null, life: -1, off: 0, stuck: 0, camp: null });
 
   function plan(k, m, S) { // once per life: which road, and is there something to pick up on it?
-    m.life = k.falls; m.gear = null; m.goal = null;
+    m.life = k.falls; m.gear = null; m.goal = m.camp = null;
     if (m.rng() < S.gear) {
       const near = world.stands.filter((s) => s.back === 0 && world.wants(k, s.kind)).map((s) => ({ s, d: map.field(map.near(s.x, s.z))[map.near(k.x, k.z)] })).filter((o) => o.d < 330).sort((a, b) => a.d - b.d);
       if (near.length) m.gear = near[Math.min(near.length - 1, Math.floor(m.rng() * 3))].s;
@@ -27,17 +28,15 @@ export function createBots(world, seed) {
   }
   /** how many on k's side are already busy with o and closer to them */
   const mates = (k, o) => { const d = hypot(o.x - k.x, o.z - k.z); let n = 0; for (const a of world.knights) if (a !== k && a.alive && a.team === k.team && !WEAPONS[a.weapon].speed && minds[a.id]?.foe === o.id) { const q = hypot(o.x - a.x, o.z - a.z); if (q < d || (q === d && a.id < k.id)) n++; } return n; };
-  /** a direction along the shortest road to a point, cutting corners where a knight fits */
-  function road(k, m, x, z) {
-    if (map.walk(k.x, k.z, x, z)) return [x - k.x, z - k.z];
-    const goal = map.near(x, z); let i = map.near(k.x, k.z); if (goal < 0 || i < 0) return [x - k.x, z - k.z];
-    const f = map.field(goal); let tx = map.X((i % map.w) + 0.5), tz = map.Z(((i / map.w) | 0) + 0.5);
-    for (let n = 0; n < 9; n++) {
-      let b = i; for (const [sx, sy] of map.steps) { const j = i + sx + sy * map.w; if (map.open[j] && f[j] < f[b] && (!(sx && sy) || (map.open[i + sx] && map.open[i + sy * map.w]))) b = j; }
-      if (b === i) break; i = b;
-      const nx = map.X((i % map.w) + 0.5), nz = map.Z(((i / map.w) | 0) + 0.5); if (n > 0 && !map.walk(k.x, k.z, nx, nz)) break; tx = nx; tz = nz;
+  /** a camp worth going to: near, not too strong yet, and one friend along rather than three */
+  function camp(k, m) {
+    const at = map.near(k.x, k.z); let best = null, bs = 1e9;
+    for (const c of world.camps) {
+      if (c.side !== k.team || !c.mobs.some((o) => o.alive)) continue;
+      const with_ = world.knights.filter((a) => a !== k && a.team === k.team && minds[a.id]?.camp === c).length, hard = Math.max(0, c.tier - 1 - (k.level - 1) / 2.5);
+      const v = map.field(map.near(c.x, c.z))[at] + (with_ === 1 ? -60 : with_ * 130) + hard * 260 + m.rng() * 60; if (v < bs) (bs = v), (best = c);
     }
-    return [tx - k.x, tz - k.z];
+    return best;
   }
 
   return function think(k) {
@@ -46,13 +45,13 @@ export function createBots(world, seed) {
     if (m.life !== k.falls) plan(k, m, S);
     if (--m.look <= 0) { // who is in front of me? Looked up five times a second, each bot on its own beat
       m.look = 6; let best = null, bs = 1e9;
-      for (const o of world.knights) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o === world.knights[m.foe] ? 1.5 : 0) + (o.hp < 40 ? -1 : 0) + (WEAPONS[k.weapon].speed ? 0 : 2.5 * mates(k, o)); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
-      const lost = m.foe === null ? null : world.knights[m.foe]; if (!best && lost?.alive) m.goal = { x: lost.x, z: lost.z }; // slipped behind something: look there
+      for (const o of world.live) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o.id === m.foe ? 1.5 : 0) + (o.hp < 40 ? -1 : 0) + (WEAPONS[k.weapon].speed ? 0 : 2.5 * mates(k, o)) + (o.kind ? 2 : 0); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
+      const lost = m.foe === null ? null : world.units[m.foe]; if (!best && lost?.alive) m.goal = { x: lost.x, z: lost.z }; // slipped behind something: look there
       m.foe = best ? best.id : null;
       m.off = (m.rng() - 0.5) * 2 * S.aim;
     }
     if (m.wait > 0) m.wait--;
-    const o = m.foe === null ? null : world.knights[m.foe], W = WEAPONS[k.weapon];
+    const o = m.foe === null ? null : world.units[m.foe], W = WEAPONS[k.weapon];
     let mx = 0, mz = 0;
     const shot = world.bolts.find((b) => { const x = k.x - b.x, z = k.z - b.z, along = x * b.dx + z * b.dz; return b.team !== k.team && along > 0 && along < 10 && Math.abs(x * b.dz - z * b.dx) < 1 && Math.abs(wrap(atan2(-x, -z) - k.yaw)) < 1.7; });
     if (!shot) m.shot = 0; else if ((m.shot = (m.shot ?? 0) + 1) === 1) (m.duck = m.rng() < S.block), (m.ward = m.rng() < S.block * (k.shield ? 1 : 0.35));
@@ -63,7 +62,7 @@ export function createBots(world, seed) {
       if (danger) { if (m.saw++ === 0) m.block = m.rng() < S.block; } else m.saw = 0;
       const guarding = danger && m.block && m.saw > S.react && k.guard > 22;
       if (--m.swap <= 0) { m.swap = m.rng.int(18, 60); m.side = m.rng() < 0.5 ? -1 : 1; m.cover = m.rng() < S.block * (k.shield ? 1 : 0.4); }
-      const open = o.state === "recover" || o.state === "stagger" || o.state === "flinch", weak = k.hp < 34 && o.hp > k.hp && !open, waits = !open && mates(k, o) >= S.gang;
+      const open = o.state === "recover" || o.state === "stagger" || o.state === "flinch", weak = k.hp < 34 && o.hp > k.hp && !open, waits = !open && !o.kind && mates(k, o) >= S.gang;
       if (guarding) { out.guard = true; (mx = -ux * 0.3), (mz = -uz * 0.3); }
       else if (W.speed) { // a mage: near enough to hit, too far to be hit
         const away = d < 5 && map.ray(k.x, k.z, -ux, -uz, 1.4) < 1.4, along = away ? 0 : Math.max(-1, Math.min(1, (d - (weak ? 11 : 8)) * 0.6)), round = away ? 1 : 0.55, lead = (S.lead * d) / W.speed;
@@ -79,14 +78,18 @@ export function createBots(world, seed) {
         const aimed = Math.abs(wrap(atan2(dx, dz) - k.yaw)) < W.arc / 2;
         if (!waits && k.state === "none" && aimed && d < reach * 0.92 && (m.wait <= 0 || open)) { out.attack = true; m.wait = m.rng.int(...S.pause) + (o.up && k.weapon !== "mace" ? 6 : 0); }
       }
-      if (d > (W.speed ? 9 : 2.2) && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = road(k, m, o.x, o.z);
+      if (d > (W.speed ? 9 : 2.2) && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = map.road(k.x, k.z, o.x, o.z);
     } else {
       m.saw = 0;
       if (m.gear && (m.gear.back > 0 || !world.wants(k, m.gear.kind))) m.gear = null;
-      if (m.gear) { if (world.offer(k) === m.gear) out.take = true; [mx, mz] = road(k, m, m.gear.x, m.gear.z); }
+      if (m.gear) { if (world.offer(k) === m.gear) out.take = true; [mx, mz] = map.road(k.x, k.z, m.gear.x, m.gear.z); }
       else {
-        if (!m.goal || hypot(m.goal.x - k.x, m.goal.z - k.z) < 2.2 || m.stuck > 20) { const a = m.rng() * 6.283, r = 3 + m.rng() * 7.5; m.goal = { x: sin(a) * r, z: cos(a) * r }; m.stuck = 0; }
-        [mx, mz] = road(k, m, m.goal.x, m.goal.z);
+        const early = world.shut && world.delve > MUSTER;
+        if (early) { if (!m.camp?.mobs.some((q) => q.alive) || m.stuck > 40) (m.camp = camp(k, m)), (m.stuck = 0); if (m.camp) m.goal = { x: m.camp.x, z: m.camp.z }; }
+        else if (m.camp) m.camp = m.goal = null;
+        if (world.shut && !(early && m.camp)) { if (!m.goal || hypot(m.goal.x - k.x, m.goal.z - k.z) < 1 || m.stuck > 60) (m.goal = map.halls[k.team][m.rng.int(0, 5)]), (m.stuck = 0); }
+        else if (!m.camp && (!m.goal || hypot(m.goal.x - k.x, m.goal.z - k.z) < 2.2 || m.stuck > 20)) { const a = m.rng() * 6.283, r = 3 + m.rng() * 7.5; m.goal = { x: sin(a) * r, z: cos(a) * r }; m.stuck = 0; }
+        [mx, mz] = map.road(k.x, k.z, m.goal.x, m.goal.z);
       }
       if (mx || mz) out.aim = atan2(mx, mz);
       const near = world.stands.find((s) => s.back === 0 && s.kind === "shield" && hypot(s.x - k.x, s.z - k.z) < 1.5); if (near && !k.shield && k.weapon !== "axe") out.take = true;

@@ -40,6 +40,8 @@ const CUES = {
   step: [0.5, -32, `One single footstep of a knight in steel boots on dry sandstone, soft with a tiny armour clink. ${DRY}`],
   point: [0.9, -20, `A small bright bronze bell struck once, warm and short, a point scored in a medieval tournament. No music, no voice.`],
   tick: [0.6, -24, `A loud, clear, single knock of a wooden mallet on a hollow wood block. ${DRY}`],
+  level: [1.4, -18, `A warrior grows stronger: one warm bronze bell stroke and a short rising harp and low horn swell under it, noble and earnest, ending clean. No voice, not electronic, not cartoonish.`],
+  gates: [3, -14, `Six huge iron portcullis gates grind down into a stone floor: heavy chains running, iron scraping on stone, one deep final boom echoing in a courtyard. No voice, no music.`],
   start: [2.4, -15, `Medieval tournament war horn, one bold rising call from two natural horns, echoing off the stone walls of a courtyard, with one deep drum hit. No voice.`],
   end: [3.2, -15, `The end of a medieval tournament round: three strokes on a great bronze gong and one long low war horn over it, echoing across a stone fortress. No voice.`],
   win: [4, -15, `A short triumphant medieval fanfare for the winners, natural trumpets and field drums, major key, noble and earnest, ending on one ringing chord. No voice.`],

@@ -1,7 +1,7 @@
 {
   "name": "BATTLE MAZE — A melee in a stone labyrinth",
   "short_name": "Battle Maze",
-  "description": "A medieval melee in a stone labyrinth. Find a weapon in the lanes, choose your way in, and win the arena in the middle.",
+  "description": "Grow strong among the raiders of a stone labyrinth, find your weapon, and face the other side when the gates to the arena open.",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "landscape",
   "background_color": "#0b2433", "theme_color": "#0b2433", "categories": ["games"],
   "icons": [

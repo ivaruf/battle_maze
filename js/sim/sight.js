@@ -12,5 +12,5 @@ export function seesKnight(map, a, o) {
   const dx = o.x - a.x, dz = o.z - a.z, d = hypot(dx, dz) || 1, s = (KNIGHT.r * 0.8) / d;
   return d < SIGHT && (map.clear(a.x, a.z, o.x, o.z) || map.clear(a.x, a.z, o.x + dz * s, o.z - dx * s) || map.clear(a.x, a.z, o.x - dz * s, o.z + dx * s));
 }
-/** ids of everyone else this knight can see, friend or foe, into a set that is kept */
-export function inSight(world, me, out) { out.clear(); for (const o of world.knights) if (o !== me && seesKnight(world.map, me, o)) out.add(o.id); return out; }
+/** ids of every other knight (or of everybody `among`) this knight can see, friend or foe, into a set that is kept */
+export function inSight(world, me, out, among = world.knights) { out.clear(); for (const o of among) if (o !== me && seesKnight(world.map, me, o)) out.add(o.id); return out; }
