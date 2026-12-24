@@ -2,8 +2,8 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
-// v0.6.0  A choice of two special attacks at levels 3 and 7, a great one at level 10, and matches with other people on their own screens.
-const VERSION = "v0.6.0";
+// v0.6.1  An opening that never stutters and loops while an update comes in, and a start screen whose camera stands still.
+const VERSION = "v0.6.1";
 const MEDIA_VERSION = "m6";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;

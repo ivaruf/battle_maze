@@ -44,9 +44,9 @@ function begin(human, go = null) {
     over.names = Object.fromEntries(go.seats.filter((q) => q !== mine).map((q) => [q, names[q]])); record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0; return;
   }
   over.names = {}; const seed = asked ?? (Math.random() * 2 ** 31) | 0;
-  match = createMatch({ seed, maze, perTeam: human ? +pick.size : 5, skill: human ? pick.skill : "normal", humans: human ? [0] : [], role: pick.role, ...(human ? {} : { ticks: 1e7, delve: 60 * HZ, countdown: 1 }) });
+  match = createMatch({ seed, maze, perTeam: human ? +pick.size : 5, skill: human ? pick.skill : "normal", humans: human ? [0] : [], role: pick.role, ...(human ? {} : { ticks: 1e7, delve: 0, countdown: 1, level: 5 }) });
   mine = human ? 0 : null; record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; names = match.world.knights.map((_, i) => NAMES[(i + (seed % 12) + 12) % 12]);
-  if (!human) for (let i = 0; i < 420; i++) match.step(); // the start screen opens on a fight already going
+  if (!human) for (let i = 0; i < 420; i++) match.step(); // the start screen opens on a fight already going, in the arena, where its camera stands
   scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0;
 }
 /** the maze everybody in the room is to play in */
@@ -204,7 +204,8 @@ function advance(dt, slow) {
   while (acc >= DT && n++ < 5) { acc -= DT; if (mode === "end") net.session.step(null); else tick(); } if (n > 5) acc = 0; if (mode === "end" && !net) acc = DT * 0.999;
 }
 function frame(now) {
-  requestAnimationFrame(frame); const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; const slow = endAt > 0 ? 0.35 : stop > 0 ? 0.05 : 1; if (!paused) stop -= dt, time += dt * slow;
+  requestAnimationFrame(frame); if ($("intro")?.dataset.shut === "") return governor.hold(); // the curtain says when (js/intro.js)
+  const ms = now - before, dt = Math.min(0.1, Math.max(0, ms / 1000)); before = now; const slow = endAt > 0 ? 0.35 : stop > 0 ? 0.05 : 1; if (!paused) stop -= dt, time += dt * slow;
   if (!upright.matches || net) advance(dt, slow);
   if (endAt > 0 && !paused && (endAt -= dt) <= 0) { endAt = 0; finish(); }
   if (upright.matches) return governor.hold(); governor.sample(ms);

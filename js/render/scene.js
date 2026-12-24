@@ -19,7 +19,7 @@ export function createScene(canvas, map, level) {
   const scene = new BABYLON.Scene(engine); scene.clearColor = new BABYLON.Color4(0.05, 0.32, 0.42, 1); scene.skipPointerMovePicking = true; scene.autoClear = true;
   const camera = new BABYLON.TargetCamera("camera", new BABYLON.Vector3(0, 30, -20), scene); camera.fov = FOV; camera.minZ = 2; camera.maxZ = 260;
   const paint = createPaint(scene); let arena = createArena(scene, paint, map), knights = null, stage = null;
-  const aim = new BABYLON.Vector3(0, 0, 0), place = new BABYLON.Vector3(0, 0, 0); let cx = 0, cz = 0, dist = 40, shake = 0, spin = 0, snap = true;
+  const aim = new BABYLON.Vector3(0, 0, 0), place = new BABYLON.Vector3(0, 0, 0); let cx = 0, cz = 0, dist = 40, shake = 0, snap = true;
 
   /* ---------- sparks and dust: one pool each, written over when full ---------- */
   const bits = new Float32Array(BITS * 11), m = new Float32Array(16); let next = 0; m[15] = 1; // x y z vx vy vz age life size kind hue
@@ -105,7 +105,7 @@ export function createScene(canvas, map, level) {
     frame(dt, time, part, view) {
       knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot, cx, cz, view.slip);
       const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
-      if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else { spin += dt * 0.07; const f = knights.crowded(); (tx = f[0] + Math.sin(spin) * 1.5 + (wide > 1.1 ? -4.5 : 0)), (tz = f[1] + (wide > 1.1 ? 0 : -8.5)), (td = wide > 1 ? 27 : 30); }
+      if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else (tx = wide > 1.1 ? -4.5 : 0), (tz = wide > 1.1 ? 0 : -8.5), (td = wide > 1 ? 27 : 30), (shake = 0); // behind a menu the camera stands still over the arena
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
       const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
       arena.look(hero, stage.shut, dt); drawBolts(stage, dt, time, part, view.open); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();

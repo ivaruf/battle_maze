@@ -1,38 +1,84 @@
 /*
- * intro.js — the opening sting, three seconds: a labyrinth draws itself in brass from the outside in, and when the line
- * reaches the middle two shapes meet there, chevron and disc, in one flash that opens the gate onto the game.
+ * intro.js — the opening sting: a labyrinth draws itself in brass from the outside in, and when the line reaches the
+ * middle the heart lights up and the curtain opens onto the game. It loops: the line then drains into the middle and
+ * starts again, so it can stay up for as long as an update takes.
  *
- * A curtain, never a gate: the game boots underneath. Any tap or key lifts it and goes no further. Only at page load,
- * no words, nothing at all with reduced motion, and six seconds is the longest it can last whatever goes wrong.
+ * NOTHING HERE IS DRAWN PER FRAME. The game boots underneath and holds the main thread for long stretches, and the
+ * first version, a canvas painted from requestAnimationFrame, stood still with it. Every wall is a plain bar moved by
+ * transform and opacity alone, so the browser's compositor keeps the line going whatever the main thread is doing.
+ *
+ * THE FIRST FRAME OF THE GAME IS THE WORST: every shader is built then, and that stalls the graphics chip the bars
+ * move on too. So the game draws nothing while data-shut is set (js/main.js). It is lifted when the light is home and
+ * the finished labyrinth stands still, where a stall cannot be seen, and there it stands until the game runs evenly.
+ *
+ * A curtain, never a gate: it opens then, after six seconds at the latest,
+ * and any tap or key opens it and goes no further. Nothing at all with reduced motion. The exception is an update:
+ * while <html data-updating> is set (arcade/update-on-open.js, js/update.js; both announce it with "arcade:updating")
+ * it loops, says so, and swallows every press, because the page is about to reload.
  */
 (function () {
   "use strict";
-  try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) { /* play it */ }
-  var c = document.createElement("canvas"), g = c.getContext("2d"), last = 0, t = 0, done = false, out = 0;
-  c.id = "intro"; c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:50;touch-action:none"; document.body.appendChild(c);
-  function gone() { if (done) return; done = true; c.remove(); ["pointerdown", "keydown"].forEach(function (n) { window.removeEventListener(n, skip, true); }); }
-  function skip(e) { e.preventDefault(); e.stopImmediatePropagation(); if (!out) out = performance.now(); }
-  ["pointerdown", "keydown"].forEach(function (n) { window.addEventListener(n, skip, true); }); setTimeout(gone, 6000);
+  try { if (matchMedia("(prefers-reduced-motion: reduce)").matches || !Element.prototype.animate) return; } catch (e) { return; }
+  var LAP = 4600, DRAWN = 1900, DRAIN = 2700, DRY = 4300, HOME = 2050, LONGEST = 6000, STUCK = 22000; // ms
   var P = [[-6, 7], [-6, -6], [6, -6], [6, 6], [-4, 6], [-4, -4], [4, -4], [4, 4], [-2, 4], [-2, -2], [2, -2], [2, 2], [0, 2], [0, 0]], L = [0], i;
   for (i = 1; i < P.length; i++) L[i] = L[i - 1] + Math.abs(P[i][0] - P[i - 1][0]) + Math.abs(P[i][1] - P[i - 1][1]);
-  var all = L[P.length - 1], clamp = function (v) { return Math.max(0, Math.min(1, v)); };
-  function draw(now) {
-    if (done) return; requestAnimationFrame(draw);
-    try {
-      t += Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; // a stall while the game boots pauses the line, never skips it
-      var d = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
-      if (!out && t > 2.35) out = now; var o = out ? clamp((now - out) / 520) : 0; if (o >= 1) return gone();
-      g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); var u = Math.min(W, H) / 19, e = o * o * (3 - 2 * o), R = Math.hypot(W, H) * 0.55 * e, X = W / 2, Y = H / 2;
-      g.save(); g.beginPath(); g.rect(0, 0, W, H); if (R > 0) g.arc(X, Y, R, 0, 6.2832, true); g.clip("evenodd"); // the flash opens as a round gate
-      var b = g.createRadialGradient(X, Y, 0, X, Y, Math.max(W, H) * 0.7); b.addColorStop(0, "#1d5266"); b.addColorStop(0.6, "#0f3042"); b.addColorStop(1, "#061722"); g.fillStyle = b; g.fillRect(0, 0, W, H);
-      g.strokeStyle = "rgba(3,14,22,.35)"; g.lineWidth = 2; g.beginPath(); for (var y = 0, r = 0; y < H; y += u * 1.6, r++) { g.moveTo(0, y); g.lineTo(W, y); for (var x = (r % 2) * u * 1.6; x < W; x += u * 3.2) { g.moveTo(x, y); g.lineTo(x, y + u * 1.6); } } g.stroke();
-      g.translate(X, Y); g.scale(u, u); var k = clamp(t / 1.45), reach = all * (1 - Math.pow(1 - k, 1.7)), hx = P[0][0], hy = P[0][1]; g.lineJoin = "miter"; g.lineCap = "square";
-      for (var s = 0; s < 3; s++) { g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (i = 1; i < P.length && L[i - 1] < reach; i++) { var f = Math.min(1, (reach - L[i - 1]) / (L[i] - L[i - 1])); hx = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f; hy = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f; g.lineTo(hx, hy); } g.lineWidth = [1.12, 0.86, 0.3][s]; g.strokeStyle = ["#04121b", "#d9952e", "#ffe09a"][s]; g.save(); if (s === 0) g.translate(0.14, 0.2); g.stroke(); g.restore(); }
-      if (k < 1) { var h = g.createRadialGradient(hx, hy, 0, hx, hy, 2); h.addColorStop(0, "rgba(255,240,190,.95)"); h.addColorStop(1, "rgba(255,190,80,0)"); g.fillStyle = h; g.fillRect(hx - 2, hy - 2, 4, 4); }
-      var m = clamp((t - 1.35) / 0.42), q = 1 - m * m * m, a = clamp((t - 1.3) / 0.12); if (a > 0) { g.globalAlpha = a; var S = 2.1; g.lineWidth = 0.35; g.strokeStyle = "#04121b"; g.fillStyle = "#2fd0cf"; g.save(); g.translate(-0.05 - q * 11, -0.7); g.beginPath(); g.moveTo(-S, -S * 0.6); g.lineTo(-S * 0.45, -S * 0.6); g.lineTo(0, -S * 0.05); g.lineTo(S * 0.45, -S * 0.6); g.lineTo(S, -S * 0.6); g.lineTo(0, S * 0.75); g.closePath(); g.stroke(); g.fill(); g.restore(); g.fillStyle = "#ff6b57"; g.beginPath(); g.arc(q * 11, 1.5, 1.25, 0, 6.2832); g.stroke(); g.fill(); g.globalAlpha = 1; }
-      var z = clamp((t - 1.77) / 0.5); if (t > 1.77 && z < 1) { g.strokeStyle = "rgba(255,240,200," + (1 - z) + ")"; g.lineWidth = 0.5 * (1 - z) + 0.05; g.beginPath(); for (i = 0; i < 20; i++) { var n = (i / 20) * 6.2832, r0 = 2 + z * 6, r1 = r0 + 3 * (1 - z) + (i % 2); g.moveTo(Math.sin(n) * r0, Math.cos(n) * r0); g.lineTo(Math.sin(n) * r1, Math.cos(n) * r1); } g.stroke(); } g.restore();
-      if (t > 1.77 && t < 1.95) { g.fillStyle = "rgba(255,246,220," + (1 - (t - 1.77) / 0.18) * 0.7 + ")"; g.fillRect(0, 0, W, H); }
-    } catch (e) { gone(); }
+  var all = L[P.length - 1], root = document.documentElement, up = null;
+  /** when in the lap (0..1) the line's front, or later its tail, has come this far */
+  function drawn(l) { return ((1 - Math.pow(1 - l / all, 1 / 1.7)) * DRAWN) / LAP; }
+  function drained(l) { return (DRAIN + Math.pow(l / all, 1 / 1.4) * (DRY - DRAIN)) / LAP; }
+  function el(into, css) { var e = document.createElement("div"); e.style.cssText = "position:absolute;" + css; into.appendChild(e); return e; }
+  function u(n) { return "calc(var(--u)*" + n + ")"; }
+  function box(x, y, w, h) { return "left:" + u(x) + ";top:" + u(y) + ";width:" + u(w) + ";height:" + u(h) + ";"; }
+  function lap(e, frames) { return e.animate(frames, { duration: LAP, iterations: Infinity }); }
+
+  function bar(maze, i, wide, colour, dx, dy) {
+    var a = P[i - 1], b = P[i], h = wide / 2, sx = Math.sign(b[0] - a[0]), sy = Math.sign(b[1] - a[1]);
+    var e = el(maze, box(Math.min(a[0], b[0]) - h + dx, Math.min(a[1], b[1]) - h + dy, Math.abs(b[0] - a[0]) + wide, Math.abs(b[1] - a[1]) + wide) +
+      "background:" + colour + ";transform-origin:" + (sx < 0 ? "100%" : "0") + " " + (sy < 0 ? "100%" : "0"));
+    var none = sx ? "scale(0,1)" : "scale(1,0)", still = "translate(0%,0%) ", past = "translate(" + sx * 100 + "%," + sy * 100 + "%) ";
+    return lap(e, [
+      { transform: still + none, offset: 0 }, { transform: still + none, offset: drawn(L[i - 1]) }, { transform: still + "scale(1,1)", offset: drawn(L[i]) },
+      { transform: still + "scale(1,1)", offset: drained(L[i - 1]) }, { transform: past + none, offset: drained(L[i]) }, { transform: past + none, offset: 1 },
+    ]);
   }
-  requestAnimationFrame(draw);
+
+  function raise() {
+    if (up) return;
+    var c = document.createElement("div"), maze, bars = [], front, heart, word, calm = 0, last = 0, born = performance.now(), leaving = false;
+    c.id = "intro"; c.dataset.shut = "";
+    c.style.cssText = "position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:none;--u:calc(100vmin/19);background:" +
+      "linear-gradient(rgba(3,14,22,.3) 0 2px,transparent 2px) 50% 50%/100% calc(var(--u)*1.6)," +
+      "linear-gradient(90deg,rgba(3,14,22,.3) 0 2px,transparent 2px 50%) 0 0/calc(var(--u)*3.2) calc(var(--u)*3.2)," +
+      "radial-gradient(circle at 50% 50%,#1d5266,#0f3042 45%,#061722 85%)";
+    maze = el(c, "left:50%;top:50%;width:0;height:0");
+    for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 1.12, "#04121b", 0.14, 0.2));
+    for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 0.86, "#d9952e", 0, 0));
+    for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 0.3, "#ffe09a", 0, 0));
+    front = el(maze, box(-2, -2, 4, 4) + "background:radial-gradient(closest-side,rgba(255,240,190,.9),rgba(255,190,80,0))");
+    lap(front, P.map(function (p, n) { return { transform: "translate(" + p[0] * 25 + "%," + p[1] * 25 + "%)", opacity: 1, offset: drawn(L[n]) }; })
+      .concat([{ transform: "translate(0%,0%)", opacity: 0, offset: DRAIN / LAP }, { transform: "translate(0%,0%)", opacity: 0, offset: 1 }]));
+    heart = el(maze, box(-9, -9, 18, 18) + "background:radial-gradient(closest-side,rgba(255,236,180,.85),rgba(255,190,80,.35) 35%,rgba(255,190,80,0))");
+    lap(heart, [{ transform: "scale(.2)", opacity: 0, offset: 0 }, { transform: "scale(.2)", opacity: 0, offset: (DRAWN - 120) / LAP }, { transform: "scale(.8)", opacity: 1, offset: (DRAWN + 200) / LAP }, { transform: "scale(1)", opacity: 0, offset: (DRAIN + 300) / LAP }, { transform: "scale(1)", opacity: 0, offset: 1 }]);
+    word = el(c, "left:0;right:0;bottom:max(3vmin,env(safe-area-inset-bottom));text-align:center;color:#fff7e6;font-weight:800;font-size:17px;text-shadow:0 2px 3px #04121b"); word.setAttribute("role", "status");
+
+    function gone() { if (!up) return; up = null; c.remove(); window.removeEventListener("pointerdown", press, true); window.removeEventListener("keydown", press, true); }
+    function open() {
+      if (leaving) return; leaving = true; delete c.dataset.shut;
+      maze.animate([{ transform: "scale(1)" }, { transform: "scale(2.2)" }], { duration: 480, easing: "ease-in", fill: "forwards" }); // in through the heart
+      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: "ease-in", fill: "forwards" }); setTimeout(gone, 480);
+    }
+    function press(e) { e.preventDefault(); e.stopImmediatePropagation(); if (!("updating" in root.dataset)) open(); }
+    function watch(now) {
+      if (!up || leaving) return; requestAnimationFrame(watch);
+      calm = now - last < 40 ? calm + 1 : 0; last = now; var busy = "updating" in root.dataset, says = busy ? (root.lang === "en" ? "Updating …" : "Oppdaterer …") : "";
+      if (word.textContent !== says) word.textContent = says;
+      if (busy) { if (!("shut" in c.dataset)) { c.dataset.shut = ""; bars.forEach(function (b) { b.play(); }); } return; }
+      if (now - born > LONGEST) return open(); var at = bars[0].currentTime % LAP;
+      if (!("shut" in c.dataset)) { if (calm > 6) open(); }
+      else if (at > HOME && at < DRAIN && window.battleMaze && document.readyState === "complete") { bars.forEach(function (b) { b.pause(); }); calm = 0; delete c.dataset.shut; }
+    }
+    up = c; document.body.appendChild(c); window.addEventListener("pointerdown", press, true); window.addEventListener("keydown", press, true);
+    setTimeout(gone, STUCK); requestAnimationFrame(watch);
+  }
+  document.addEventListener("arcade:updating", raise); raise();
 })();

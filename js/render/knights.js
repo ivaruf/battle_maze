@@ -207,11 +207,9 @@ export function createKnights(scene, paint, world, stands) {
     m.tip = [at[4] * y + at[12], at[5] * y + at[13], at[6] * y + at[14]]; euler(Q, m.tip[0], m.tip[1], m.tip[2], 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) Q[i] *= s; halo.put(Q, c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, Math.min(1, t) * (0.45 + p * 0.55));
   }
 
-  const thick = [0, 0], shown = [];
+  const shown = [];
   return {
     mind,
-    /** where the fighting is thickest, for a camera with nobody to follow */
-    crowded() { let best = -1; for (const a of world.knights) if (a.alive) { let n = 0, x = 0, z = 0; for (const b of world.live) if (b.alive && Math.hypot(a.x - b.x, a.z - b.z) < 6) n++, (x += b.x), (z += b.z); const w = n - Math.hypot(a.x, a.z) * 0.05; if (w > best) (best = w), (thick[0] = x / n), (thick[1] = z / n); } return thick; },
     /** what was confirmed this tick, as far as bodies care */
     event(e) { if (e.type === "hit") mind[e.whom].flash = 1; if (e.type === "parry" && !e.back) mind[e.who].flash = 0.8; if (e.type === "spawn") { const m = mind[e.who]; (m.x = e.x), (m.z = e.z), (m.tail = []), (m.fade = 0), (m.kneel = 0); } if (e.type === "defeat") mind[e.whom].dead = 0; },
     /** part: how far between the last tick and the next; mine: the local knight's id, their aim is drawn as it is now */

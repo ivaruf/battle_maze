@@ -102,6 +102,9 @@ function offer(worker) {
     accepted = true;
     button.disabled = true;
     paint();
+    // js/intro.js raises the opening curtain again and loops it until the reload.
+    document.documentElement.dataset.updating = "";
+    document.dispatchEvent(new CustomEvent("arcade:updating"));
     worker.postMessage({ type: "SKIP_WAITING" });
     // controllerchange never comes after a hard refresh (the page is
     // uncontrolled) or if this worker has gone redundant, and then the button
