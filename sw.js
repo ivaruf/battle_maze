@@ -2,12 +2,13 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
+// v0.7.5  Quick taps no longer zoom the game on an iPhone or iPad.
 // v0.7.4  Choose your own name, or roll one; the bots are named after knights and sorcerers of legend.
 // v0.7.3  Joining a game no longer hangs now and then.
 // v0.7.2  Online, devices no longer go out of step as the gates open.
 // v0.7.1  Raiders no longer hunt a knight who fell and came back far away.
 // v0.7.0  Two to eight teams, painted icons with a colour for each attack, more colour in the maze, and red ground you cannot miss.
-const VERSION = "v0.7.4";
+const VERSION = "v0.7.5";
 const MEDIA_VERSION = "m6";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;

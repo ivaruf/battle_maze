@@ -13,6 +13,11 @@
  *                 a field has focus (a player typing their name must still
  *                 be able to select what they typed)
  *
+ *   gesturestart, -change, -end   Safari's own names for a pinch, cancelled:
+ *                 two thumbs landing at once zoomed the page mid-fight. The
+ *                 viewport's maximum-scale in index.html is the other half
+ *                 (both from fishtank, client/js/controls.js)
+ *
  * The cost, written down: no right-click menu over the game on desktop
  * either. Nothing in a game wants one, and devtools stay a keystroke away.
  *
@@ -39,5 +44,9 @@
     if (editable(document.activeElement)) return;
     var sel = window.getSelection && window.getSelection();
     if (sel && sel.rangeCount && !sel.isCollapsed) sel.removeAllRanges();
+  });
+
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
+    document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
   });
 })();
