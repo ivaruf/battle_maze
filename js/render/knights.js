@@ -86,6 +86,7 @@ const PIECES = {
   cuff(g) { g.turned(8, [[-0.22, 0.15, 0.16], [-0.1, 0.115], [0.02, 0.095]], { c: C.robe }); g.turned(8, [[-0.24, 0.158, 0.168], [-0.19, 0.15, 0.158]], { c: [0.98, 0.8, 0.42], metal: 0.4 }); g.box(0, -L.fore - 0.02, 0.01, 0.11, 0.13, 0.12, { c: C.leather, cut: 0.03 }); },
   staff(g) { g.turned(6, [[-0.72, 0.03], [0.86, 0.036]], { c: C.wood }); g.turned(6, [[-0.76, 0.045], [-0.66, 0.04]], brass); g.turned(6, [[0.6, 0.05], [0.66, 0.05]], brass); crown(g, 0.86, 3, 0.15); gem(g, 1.05, 0.1, { c: C.glass, team: 0.75 }); },
   ember(g) { g.turned(6, [[-0.72, 0.034], [0.84, 0.042]], { c: [0.16, 0.12, 0.13] }); for (const y of [-0.7, 0.2, 0.62]) g.turned(6, [[y, 0.056], [y + 0.07, 0.052]], brass); crown(g, 0.84, 5, 0.21); gem(g, 1.09, 0.155, { c: C.ember }); },
+  ice(g) { g.turned(6, [[-0.72, 0.034], [0.84, 0.042]], { c: [0.3, 0.42, 0.52] }); for (const y of [-0.7, 0.2, 0.62]) g.turned(6, [[y, 0.056], [y + 0.07, 0.052]], brass); crown(g, 0.84, 4, 0.18); g.turned(5, [[0.88, 0.02], [1.06, 0.13], [1.46, 0.004]], { c: C.ice }); },
   coat(g) { // a raider from the hips: a quilted coat in the camp's colour, belted, patched, a strap across it
     const coat = { c: C.cloth, team: 0.85 }, R = (y, w, d, n = 9) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, f = 1 + (i % 2 ? 0.06 : -0.04); return [Math.sin(a) * w * f, y, Math.cos(a) * d * f]; });
     g.loft([R(-0.34, 0.31, 0.27), R(0.03, 0.215, 0.18), R(0.32, 0.27, 0.2), R(0.5, 0.21, 0.17), R(0.58, 0.1, 0.1)], coat); g.loft([R(-0.36, 0.32, 0.28), R(-0.29, 0.31, 0.27)], { c: [0.3, 0.22, 0.16] });
@@ -119,7 +120,7 @@ const PIECES = {
 const BADGES = [[0.17], [0.17], [0.13]];
 
 export function createKnights(scene, paint, world, stands) {
-  const crowd = {}; const many = { arm: 2, fore: 2, thigh: 2, shin: 2, ribbon: 6, sword: 2, axe: 2, mace: 2, shield: 2, sleeve: 2, cuff: 2, staff: 2, ember: 2, rag: 2, wrist: 2, hose: 2, boot: 2 }, camp = new Set(["coat", "kettle", "casque", "rag", "wrist", "hose", "boot", "cudgel", "javelin", "maul"]);
+  const crowd = {}; const many = { arm: 2, fore: 2, thigh: 2, shin: 2, ribbon: 6, sword: 2, axe: 2, mace: 2, shield: 2, sleeve: 2, cuff: 2, staff: 2, ember: 2, ice: 2, rag: 2, wrist: 2, hose: 2, boot: 2 }, camp = new Set(["coat", "kettle", "casque", "rag", "wrist", "hose", "boot", "cudgel", "javelin", "maul"]);
   for (const [k, f] of Object.entries(PIECES)) { const g = new Geo(); f(g); crowd[k] = new Crowd(g.mesh(k, scene, paint.knight), (camp.has(k) ? MOB : MAX) * (many[k] ?? 1)); }
   const badge = TEAMS.map((t) => { const g = new Geo(); emblem(g, t.shape, 0, 0, 0, 1, {}); return new Crowd(g.mesh(`badge-${t.shape}`, scene, paint.knight), MAX * 3); });
   const quad = (name, mat, max, flat) => { const m = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData(); v.positions = flat ? [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1] : [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]; v.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; v.indices = [0, 1, 2, 0, 2, 3]; v.applyToMesh(m); m.material = mat; m.isPickable = false; return new Crowd(m, max); };
@@ -204,7 +205,7 @@ export function createKnights(scene, paint, world, stands) {
 
   /** the head of a staff: a low light always, a gathering one while something is on its way */
   function glow(at, k, m, t) {
-    const y = k.weapon === "ember" ? 1.09 : 1.05, p = k.state === "windup" ? 1 - k.t / k.wind : 0, s = 0.34 + p * 0.75, c = k.weapon === "ember" ? [1, 0.45, 0.12] : TEAMS[k.team].rgb;
+    const y = k.weapon === "staff" ? 1.05 : 1.09, p = k.state === "windup" ? 1 - k.t / k.wind : 0, s = 0.34 + p * 0.75, c = { ember: [1, 0.45, 0.12], ice: [0.35, 0.8, 1] }[k.weapon] ?? TEAMS[k.team].rgb;
     m.tip = [at[4] * y + at[12], at[5] * y + at[13], at[6] * y + at[14]]; euler(Q, m.tip[0], m.tip[1], m.tip[2], 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) Q[i] *= s; halo.put(Q, c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, Math.min(1, t) * (0.45 + p * 0.55));
   }
 

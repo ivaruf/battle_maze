@@ -130,7 +130,7 @@ defeats; quake and whirl most, firestorm (17) least of the great ones, against 8
 - **Landscape only on touch devices** (v0.3.1, Ivar). Upright, a card asks for the turn and the match waits paused under it.
 
 - **Roles are chosen before the match, and the maze makes them stronger** (v0.3.0). A knight finds weapons and shields, a
-  mage a fire staff. No role may be needed: each has a fair chance alone, or 2 v 2 is decided by who brought the healer.
+  mage a fire staff or, from v0.8.0, an ice staff that slows whoever it hits. No role may be needed: each has a fair chance alone, or 2 v 2 is decided by who brought the healer.
   Bots fill the sides with `MAGES(perTeam)` mages each, the player counted.
 - **Magic is slow and visible.** A bolt is a thing in the world with a speed: step aside, guard, or send it back with a
   perfect guard. It passes over allies, stops at stone, and shoves whoever it hits, which is a mage's answer to a knight

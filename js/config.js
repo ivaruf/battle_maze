@@ -5,20 +5,20 @@
  * clockwise, so a direction is (sin yaw, cos yaw). Nothing here is read from the clock.
  */
 // Raise it with every change of the rules in js/sim: two devices that disagree on it may not play together (js/net/room.js), and
-// a small change can leave the short match compared there as it was. 2: raiders forget whoever is gone
-export const RULES = 2;
+// a small change can leave the short match compared there as it was. 2: raiders forget whoever is gone. 3: the ice staff
+export const RULES = 3;
 export const HZ = 30;
 export const DT = 1 / HZ;
 export const TILE = 1.5; // m; a corridor is two tiles wide and a wall one thick
 export const WALL_H = 2.1;
 
 /*
- * Who you choose to be. A knight finds weapons and shields in the maze, a mage finds a stronger staff. Neither may be
+ * Who you choose to be. A knight finds weapons and shields in the maze, a mage finds stronger staffs. Neither may be
  * needed: each must have a fair chance alone.
  */
 export const ROLES = {
   knight: { hp: 100, speed: 1, weapon: "sword", finds: ["sword", "axe", "mace", "shield"], arts: [["charge", "brace"], ["whirl", "quake"], ["leap"]] },
-  mage: { hp: 70, speed: 0.92, weapon: "staff", finds: ["ember"], arts: [["blink", "frost"], ["storm", "fan"], ["meteor"]] },
+  mage: { hp: 70, speed: 0.92, weapon: "staff", finds: ["ember", "ice"], arts: [["blink", "frost"], ["storm", "fan"], ["meteor"]] },
 };
 export const MAGES = (perTeam) => (perTeam >= 6 ? 2 : perTeam >= 2 ? 1 : 0); // on each side, the player among them
 
@@ -48,7 +48,8 @@ export const KNIGHT = {
  *
  * One with a `speed` is a staff: instead of cutting it lets go of a bolt that flies straight, `speed` m/s for `range`
  * metres, `size` wide, over allies, until it meets stone or an opponent. blast: { r, damage } also reaches whoever
- * stands near where it ends and is not behind stone.
+ * stands near where it ends and is not behind stone. cold: ticks of slow feet for whoever it hits, less than from one bolt
+ * to the next, so there is always a moment to get away.
  */
 export const WEAPONS = {
   sword: { damage: 26, guard: 20, reach: 1.75, arc: 1.6, windup: 7, active: 2, recover: 7, push: 5, lunge: 5, turn: 0.35 },
@@ -60,6 +61,7 @@ export const WEAPONS = {
   javelin: { damage: 9, guard: 10, speed: 13, range: 14, size: 0.14, windup: 20, active: 2, recover: 14, push: 3, turn: 0.5, thrown: true },
   maul: { damage: 24, guard: 45, reach: 2.1, arc: 1.5, windup: 22, active: 3, recover: 18, push: 11, lunge: 5, turn: 0.15 },
   ember: { damage: 30, guard: 34, speed: 12, range: 17, size: 0.4, windup: 16, active: 2, recover: 16, push: 18, turn: 0.5, blast: { r: 2.4, damage: 13 } },
+  ice: { damage: 21, guard: 22, speed: 16, range: 17, size: 0.32, windup: 12, active: 2, recover: 14, push: 8, turn: 0.6, cold: 22 },
 };
 /*
  * The special attacks: at each level in LEVEL.arts a knight chooses one of two (ROLES.arts), and at the top there is only

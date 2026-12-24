@@ -32,6 +32,7 @@ const DRAWN = {
   shield: p("M24 3 42 8.500V23C42 34.500 34.500 42 24 46 13.500 42 6 34.500 6 23V8.500Z", GOLD) + p("M24 9 36.500 12.800V23C36.500 31.500 31.500 37 24 40.200 16.500 37 11.500 31.500 11.500 23V12.800Z", "#2f93ad") + soft("M24 10 35.500 13.500V23C35.500 31 31 36 24 39Z", "#1f6c86") + `<circle cx="24" cy="23" r="5.500" fill="${GOLD}"/><circle cx="22.500" cy="21.500" r="1.800" fill="#fff3c9" stroke="none"/>`,
   staff: tilt(38, p("M21.800 20h4.400v27h-4.400Z", WOOD) + p("M13 9C13 19 17 23 24 23S35 19 35 9L30 13C30 17 28 18.500 24 18.500S18 17 18 13Z", GOLD) + p("M24 0 30.500 8.500 24 17.500 17.500 8.500Z", "#8cf0ff") + soft("M24 2 29 8.500 24 15.500Z", "#36b6dc")),
   ember: tilt(38, p("M21.800 22h4.400v25h-4.400Z", WOOD) + p("M13 12C13 21 17 25 24 25S35 21 35 12L30 16C30 19 28 20.500 24 20.500S18 19 18 16Z", GOLD) + flame(24, 12, 0.92)),
+  ice: tilt(38, p("M21.800 22h4.400v25h-4.400Z", WOOD) + p("M13 12C13 21 17 25 24 25S35 21 35 12L30 16C30 19 28 20.500 24 20.500S18 19 18 16Z", GOLD) + p("M24-4 29 5 27 18H21L19 5Z", "#d8f7ff") + soft("M24-1 27 6 25.500 16H24Z", "#58c4ee")),
   // a shield that comes at you
   charge: line("M3 13H17M1 24H14M3 35H17", "#fff3c9", 4) + p("M31 6 45 11V24C45 33 39.500 39 31 43 22.500 39 17 33 17 24V11Z", GOLD) + p("M31 12 40 15V24C40 30 36.500 34 31 37 25.500 34 22 30 22 24V15Z", "#e2543a") + p("M26 18 35 24.500 26 31Z", "#fff3c9"),
   // a tower: this one does not move
@@ -52,5 +53,5 @@ const DRAWN = {
   heart: p("M24 43C8 31 4 24 4 16.500A10.500 10.500 0 0 1 24 12 10.500 10.500 0 0 1 44 16.500C44 24 40 31 24 43Z", "#5fdc8b") + soft("M12 11A6 6 0 0 0 8.500 17C10 14 12 12.500 15.500 12Z", "#e2ffe9"),
 };
 /** [light, dark] of the button it sits on */
-export const HUE = { sword: ["#ffe9b4", "#d58a24"], axe: ["#ffe9b4", "#d58a24"], mace: ["#ffe9b4", "#d58a24"], staff: ["#c9b5ff", "#5b3fb0"], ember: ["#ffc08a", "#b8371c"], charge: ["#ffd08a", "#c25a17"], brace: ["#a9d4ff", "#2f5f9e"], whirl: ["#9ff0dd", "#1c7f7a"], quake: ["#cfe08a", "#5d7a24"], leap: ["#ffb0c4", "#a3234c"], blink: ["#d9c2ff", "#5a2fae"], frost: ["#bdf0ff", "#1f79b8"], storm: ["#ffb98f", "#a52c16"], fan: ["#ffe08a", "#c0511a"], meteor: ["#ff9d8a", "#7c1220"], none: ["#8fb3c4", "#274a5c"] };
+export const HUE = { sword: ["#ffe9b4", "#d58a24"], axe: ["#ffe9b4", "#d58a24"], mace: ["#ffe9b4", "#d58a24"], staff: ["#c9b5ff", "#5b3fb0"], ember: ["#ffc08a", "#b8371c"], ice: ["#c8f3ff", "#2476ad"], charge: ["#ffd08a", "#c25a17"], brace: ["#a9d4ff", "#2f5f9e"], whirl: ["#9ff0dd", "#1c7f7a"], quake: ["#cfe08a", "#5d7a24"], leap: ["#ffb0c4", "#a3234c"], blink: ["#d9c2ff", "#5a2fae"], frost: ["#bdf0ff", "#1f79b8"], storm: ["#ffb98f", "#a52c16"], fan: ["#ffe08a", "#c0511a"], meteor: ["#ff9d8a", "#7c1220"], none: ["#8fb3c4", "#274a5c"] };
 export const pic = (name) => `<svg class="pic" viewBox="0 0 48 48" aria-hidden="true">${DRAWN[name]}</svg>`;

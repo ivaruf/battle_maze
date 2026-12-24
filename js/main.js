@@ -58,8 +58,8 @@ const live = () => mode === "play" && !paused;
 /* ---------- what happened ---------- */
 function say(text, kind = "") { const e = $("toast"); e.textContent = text; e.className = `on ${kind}`; toastAt = 1.7; }
 // what is heard as a blow is drawn back, and as it comes down
-const DRAWN = { charge: "charge", whirl: "whirl", quake: "swing-mace", leap: "charge", ember: "swing-staff", javelin: "swing-staff", cudgel: "swing-mace", maul: "swing-axe", frost: "swing-staff", storm: "swing-staff", fan: "swing-staff", meteor: "swing-staff" };
-const FALLS = { storm: ["storm", 1, 1], meteor: ["storm", 0.7, 1.2], quake: ["quake", 0.8, 1], leap: ["leap", 1, 1], frost: ["frost", 0.9, 1] };
+const DRAWN = { charge: "charge", whirl: "whirl", quake: "swing-mace", leap: "charge", ember: "swing-staff", ice: "swing-staff", javelin: "swing-staff", cudgel: "swing-mace", maul: "swing-axe", frost: "swing-staff", storm: "swing-staff", fan: "swing-staff", meteor: "swing-staff" };
+const FALLS = { storm: ["storm", 1, 1], meteor: ["storm", 0.7, 1.2], quake: ["quake", 0.8, 1], leap: ["leap", 1, 1], frost: ["frost", 0.9, 1], ice: ["frost", 0.45, 1.5] };
 function handle(e) {
   if (mode === "play") record.push(e);
   if (e.type !== "end" && e.type !== "start" && e.type !== "gates") scene.event(e, mine, mine === null || ((e.who === mine || e.whom === mine) && e.type !== "burst") || (e.x !== undefined && seesPoint(map, me(), e.x, e.z)));

@@ -213,7 +213,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
         continue;
       }
       const heavy = o.kind === "captain" || o.firm > 0, hurt = damage * (o.firm > 0 ? 1 - ARTS.brace.soak : 1); // too big to be thrown about, and not stopped by a cut: step aside, or guard
-      o.hp -= hurt; o.vx += ux * W.push * (heavy ? 0.3 : 1); o.vz += uz * W.push * (heavy ? 0.3 : 1); if (W.cold) o.cold = W.cold; if (o.kind && k.role && !o.back) o.foe = k.id;
+      o.hp -= hurt; o.vx += ux * W.push * (heavy ? 0.3 : 1); o.vz += uz * W.push * (heavy ? 0.3 : 1); if (W.cold) o.cold = Math.max(o.cold, W.cold); if (o.kind && k.role && !o.back) o.foe = k.id;
       if (!heavy && o.state !== "stagger" && !(o.state === "active") && !(armOf(o).windup > 8 && armOf(o).reach && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
       say("hit", { ...at, damage: Math.round(hurt), hp: Math.max(0, Math.round(o.hp)) });
       if (o.hp <= 0) felled.set(o, [...(felled.get(o) ?? []), { k, damage, weapon: at.weapon }]);

@@ -34,7 +34,7 @@ const LAYOUT = {
   6: [{ court: [0, 11, 1, 12], hall: [12, 11, 13, 12], way: [[13, 12], [14, 12]] }, { court: [8, 0, 10, 1], hall: [15, 6, 17, 7], way: [[16, 7], [16, 8], [16, 9]] }],
   8: [{ court: [9, 0, 11, 1], hall: [15, 6, 17, 7], way: [[16, 7], [16, 8], [16, 9]] }, { court: [0, 4, 1, 6], hall: [11, 8, 12, 10] }],
 };
-const GEAR = ["shield", "mace", "ember", "axe", "shield", "ember", "axe", "sword", "mace"]; // nearest chamber first
+const GEAR = ["shield", "mace", "ember", "axe", "ice", "shield", "axe", "ember", "mace"]; // nearest chamber first; with more than two sides only the first five
 const turn = ([i, j]) => [C - 1 - i, R - 1 - j];
 
 export function generate(seed, teams = 2) {

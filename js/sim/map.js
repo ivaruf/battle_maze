@@ -158,7 +158,7 @@ export function validate(map) {
   for (const [t, list] of map.spawns.entries()) {
     const d = list.map((s) => from(s)); if (d.some((v) => v >= FAR)) bad.push(`team ${t}: a spawn cannot reach the centre`);
     stats.toCentre.push([m(Math.min(...d)), m(Math.max(...d))]);
-    stats.toGear.push(Object.fromEntries(["shield", "axe", "mace", "ember"].map((k) => [k, m(Math.min(...map.stands.filter((s) => s.kind === k).map((s) => from(list[2], map.field(map.near(s.x, s.z))))))])));
+    stats.toGear.push(Object.fromEntries(["shield", "axe", "mace", "ember", "ice"].map((k) => [k, m(Math.min(...map.stands.filter((s) => s.kind === k).map((s) => from(list[2], map.field(map.near(s.x, s.z))))))])));
   }
   for (const s of map.stands) if (from(s) >= FAR) bad.push(`stand ${s.kind} ${s.id} cannot be reached`);
   for (const c of map.camps) if (from(c) >= FAR) bad.push(`camp ${c.id} cannot be reached`);

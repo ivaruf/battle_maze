@@ -32,7 +32,7 @@ wall is dark, friend, foe and gear alike, but you can hear it.
 
 Sword: quick. Axe: wide, slow, two-handed (no shield). Mace: short, breaks a guard. Shield: covers the side you face.
 Mage: less health, a staff whose bolts fly slowly enough to dodge, block or send back with a perfect guard. Fire staff:
-slower, and burns everyone near the hit. In the arena, ruined walls stop bolts and eyes alike.
+slower, and burns everyone near the hit. Ice staff: slows whoever it hits for a moment. In the arena, ruined walls stop bolts and eyes alike.
 Raiders: most fall to a blow or two and strike slowly. A captain guards good gear, hits hard, and is best met with a friend or
 a few levels. Camps further from your courtyard are stronger and worth more. The map in the corner shows what you have seen.
 
