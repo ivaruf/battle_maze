@@ -4,6 +4,9 @@
  * The simulation counts in ticks and metres. x runs right, z runs up the screen (north), yaw 0 looks north and grows
  * clockwise, so a direction is (sin yaw, cos yaw). Nothing here is read from the clock.
  */
+// Raise it with every change of the rules in js/sim: two devices that disagree on it may not play together (js/net/room.js), and
+// a small change can leave the short match compared there as it was. 2: raiders forget whoever is gone
+export const RULES = 2;
 export const HZ = 30;
 export const DT = 1 / HZ;
 export const TILE = 1.5; // m; a corridor is two tiles wide and a wall one thick

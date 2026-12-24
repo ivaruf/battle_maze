@@ -37,13 +37,14 @@ export function createCamps(w, seed) {
   }
 
   const sees = (m, k, far) => k.alive && hypot(k.x - m.x, k.z - m.z) < far && map.clear(m.x, m.z, k.x, k.z);
+  const near = (m, k) => k.alive && hypot(k.x - m.x, k.z - m.z) < CAMP.keep;
   function think(m) {
     const c = w.camps[m.camp], W = WEAPONS[m.weapon], out = { mx: 0, mz: 0, aim: m.yaw, attack: false, guard: false, take: false }, home = hypot(m.home.x - m.x, m.home.z - m.z);
     if (m.wait > 0) m.wait--;
     if ((w.tick + m.id) % 8 === 0) {
       let foe = null, bd = 1e9; for (const k of w.knights) if (sees(m, k, m.foe === k.id ? CAMP.keep : CAMP.see)) { const d = hypot(k.x - m.x, k.z - m.z) - (m.foe === k.id ? 1.5 : 0); if (d < bd) (bd = d), (foe = k); }
-      if (foe) m.foe = foe.id; else if (m.foe !== null && !(w.knights[m.foe].alive && hypot(w.knights[m.foe].x - m.x, w.knights[m.foe].z - m.z) < CAMP.keep)) m.foe = null;
-      if (m.foe === null && !m.back) { const f = c.mobs.find((o) => o.alive && o.foe !== null && !o.back); if (f) m.foe = f.foe; } // the shout goes round
+      if (foe) m.foe = foe.id; else if (m.foe !== null && !near(m, w.knights[m.foe])) m.foe = null;
+      if (m.foe === null && !m.back) { const f = c.mobs.find((o) => o.alive && o.foe !== null && !o.back && near(m, w.knights[o.foe])); if (f) m.foe = f.foe; } // the shout goes round, but not after somebody who is gone
       if (home > CAMP.leash) m.back = true; else if (home < 2) m.back = false;
     }
     if (m.back) m.foe = null;
