@@ -21,7 +21,7 @@ import { createInput } from "./input.js";
 import { createAudio } from "./audio.js";
 import { createGovernor, savedLevel } from "./quality.js";
 import { createHost, createGuest } from "./net/session.js";
-import { NAMES } from "./net/room.js";
+import { roll, clean, crew, esc, LONGEST } from "./names.js";
 import { createTogether } from "./together.js";
 
 const $ = (id) => document.getElementById(id), show = (id, yes) => ($(id).hidden = !yes);
@@ -29,7 +29,7 @@ if (!window.BABYLON) { $("crash").textContent = t("crash"); show("crash", true);
 
 const number = (k, d) => { const v = parseInt(new URLSearchParams(location.search).get(k), 10); return Number.isFinite(v) ? v : d; };
 const load = (k, d, ok) => { try { const v = localStorage.getItem(`battle_maze.${k}.v1`); return ok(v) ? v : d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(`battle_maze.${k}.v1`, v); } catch { /* not remembered */ } };
-const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), teams: load("teams", "2", (v) => ["2", "3", "4", "6", "8"].includes(v)), role: load("role", "knight", (v) => ["knight", "mage"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)) };
+const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), teams: load("teams", "2", (v) => ["2", "3", "4", "6", "8"].includes(v)), role: load("role", "knight", (v) => ["knight", "mage"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)), get name() { return clean($("name").value) || $("name").placeholder; } };
 let maze = number("maze", 1 + Math.floor(Math.random() * 9999)), teams = +pick.teams, map = theMap(maze, teams), chart = createChart($("chart"), map); const level = savedLevel(), scene = createScene($("view"), map, level), over = createOverlay($("over")), audio = createAudio();
 const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2"), $("art3")], picks: [$("pick1"), $("pick2")] });
 const governor = createGovernor(level, (l) => scene.quality(l)), asked = number("seed", null);
@@ -41,12 +41,12 @@ function begin(human, go = null) {
   net = null; if (go) {
     remaze(go.options.maze, go.options.teams); mine = go.mine; match = null;
     const session = go.host ? createHost({ match: createMatch(go.options), seats: go.seats, mine, send: together.net.send }) : createGuest({ options: go.options, seats: go.seats, mine, send: (v, fast) => together.net.send(0, v, fast) });
-    net = { session, seats: go.seats }; match = session.match; const free = NAMES.map((_, i) => (i + go.options.seed) % NAMES.length).filter((i) => !Object.values(go.names).includes(i)); names = match.world.knights.map((k) => NAMES[go.names[k.id] ?? free.shift()]);
+    net = { session, seats: go.seats }; match = session.match; names = crew(match.world.knights, go.options.seed, go.names);
     over.names = Object.fromEntries(go.seats.filter((q) => q !== mine).map((q) => [q, names[q]])); record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0; return;
   }
   if (human) remaze(maze, +pick.teams); over.names = {}; const seed = asked ?? (Math.random() * 2 ** 31) | 0;
   match = createMatch({ seed, maze, teams, perTeam: human ? +pick.size : Math.min(5, Math.ceil(16 / teams)), skill: human ? pick.skill : "normal", humans: human ? [0] : [], role: pick.role, ...(human ? {} : { ticks: 1e7, delve: 0, countdown: 1, level: 5 }) });
-  mine = human ? 0 : null; record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; names = match.world.knights.map((_, i) => NAMES[(i + (seed % NAMES.length) + NAMES.length) % NAMES.length]);
+  mine = human ? 0 : null; record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; names = crew(match.world.knights, seed, human ? { 0: pick.name } : {});
   if (!human) for (let i = 0; i < 420; i++) match.step(); // the start screen opens on a fight already going, in the arena, where its camera stands
   scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0;
 }
@@ -164,7 +164,7 @@ function finish() {
   const order = TEAMS.slice(0, teams); if (teams > 2) order.sort((a, b) => w.score[b.id] - w.score[a.id] || a.id - b.id); $("end-score").className = teams > 2 ? "many" : ""; $("end-score").style.setProperty("--n", teams === 6 ? 3 : Math.min(4, teams));
   $("end-score").innerHTML = order.map((x) => `<span class="side${teams > 2 && x.id === m.team ? " mine" : ""}" style="--c:${x.css}">${mark(x.shape)}<b>${w.score[x.id]}</b></span>`).join(""); $("end-score").setAttribute("aria-label", order.map((x) => `${t(x.key)} ${w.score[x.id]}`).join(", "));
   $("end-table").tHead.innerHTML = `<tr><th>${t("col.name")}</th><th>${t("col.level")}</th><th>${t("col.slain")}</th><th>${t("col.felled")}</th><th>${t("col.falls")}</th></tr>`; const best = [...w.knights].sort((a, b) => b.kills - a.kills || a.falls - b.falls || a.id - b.id), rows = best.slice(0, 5); if (!rows.includes(m)) rows[4] = m;
-  $("end-table").tBodies[0].innerHTML = rows.map((k) => `<tr class="${k === m ? "me" : ""}" style="--c:${TEAMS[k.team].css}"><td>${mark(TEAMS[k.team].shape)}${who(k.id)}</td><td>${k.level}</td><td>${k.slain}</td><td>${k.kills}</td><td>${k.falls}</td></tr>`).join(""); show("end", true); $("again").focus({ preventScroll: true });
+  $("end-table").tBodies[0].innerHTML = rows.map((k) => `<tr${k === m ? ' class="me" aria-current="true"' : ""} style="--c:${TEAMS[k.team].css}"><td>${mark(TEAMS[k.team].shape)}${esc(names[k.id])}</td><td>${k.level}</td><td>${k.slain}</td><td>${k.kills}</td><td>${k.falls}</td></tr>`).join(""); show("end", true); $("again").focus({ preventScroll: true });
 }
 function openPanel(yes) {
   if (yes === !$("panel").hidden) return; const inPlay = mode === "play"; if (inPlay && endAt > 0) return;
@@ -183,6 +183,9 @@ press("play", () => start()); press("together", () => { show("menu", false); tog
 /** more sides, fewer on each if need be; and the maze behind the menu becomes one for them */
 function recount() { choose.size(fits(+pick.teams, +pick.size) ? pick.size : String(Math.max(...SIZES.filter((s) => fits(+pick.teams, s))))); setTimeout(() => { if (mode === "title") remaze(maze, +pick.teams); }, 40); }
 const choose = {}; for (const id of ["role", "teams", "size", "skill"]) { const paint = () => { for (const b of $(id).children) { b.setAttribute("aria-pressed", String(b.dataset.v === pick[id])); if (id === "size") b.disabled = !fits(+pick.teams, +b.dataset.v); } }; choose[id] = (v) => { pick[id] = v; save(id, v); paint(); if (id === "teams") recount(); }; $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) choose[id](b.dataset.v); }); paint(); }
+// your name: typed, thrown with the die, or, with the field empty, the suggestion in it. Only what you chose is remembered
+const field = $("name"), suggest = () => (field.placeholder = roll(pick.role, field.placeholder)); field.maxLength = LONGEST; field.value = clean(load("name", "", () => true)); suggest();
+field.addEventListener("input", () => save("name", clean(field.value))); field.addEventListener("change", () => (field.value = clean(field.value))); press("roll", () => { field.value = roll(pick.role, pick.name); save("name", field.value); }); $("role").addEventListener("click", suggest); document.addEventListener("arcade:lang", suggest);
 const paintMute = () => { const w = t(audio.muted ? "unmute" : "mute"); $("mute").setAttribute("aria-pressed", String(audio.muted)); $("mute").setAttribute("aria-label", w); $("mute").title = w; };
 press("mute", () => { audio.mute(!audio.muted); paintMute(); }); paintMute();
 for (const id of ["music", "sfx"]) { const r = $(id), out = $(`${id}-out`), paint = () => { out.textContent = r.value; r.style.setProperty("--v", `${r.value}%`); }; r.value = Math.round(audio.vol[id] * 100); paint(); r.addEventListener("input", () => { audio.set(id, r.value / 100); paint(); paintMute(); }); }
@@ -196,6 +199,7 @@ press("quit", quit); press("panel-quit", quit); paintDoors(); addEventListener("
 document.addEventListener("arcade:lang", () => { paintLang(); paintMute(); paintDoors(); if (!$("panel").hidden) $("panel-title").textContent = t(mode === "play" ? (net ? "menu" : "paused") : "settings"); if (mode !== "title") paintGear(); if (mode === "end") { const hid = $("end").hidden; finish(); show("end", !hid); } if (mode === "play" && match.world.phase === "countdown") { $("call-top").textContent = t("goal", MATCH.delve / HZ / 60); $("call-tip").innerHTML = tip(); } $("stage").textContent = t(match.world.shut ? "stage.delve" : "stage.fight"); $("toast").className = ""; });
 
 addEventListener("keydown", (e) => {
+  if (e.target === $("name")) { if ((e.code === "Escape" || e.code === "Enter") && !e.isComposing) { e.preventDefault(); e.target.blur(); } return; } // letters there are letters
   if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey) return $("mute").click(); if (e.code !== "Escape" || e.defaultPrevented) return; e.preventDefault(); if (e.repeat) return; // one step back, never two
   if (!$("panel").hidden) openPanel(false); else if (mode === "play") openPanel(true); else if (mode === "end") net ? lobby() : title(); else if (together.at !== "none") together.back(); else if (doors()) quit();
 });

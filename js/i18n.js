@@ -8,7 +8,7 @@ const words = (code) => String(code).split("-").map((id) => t(`sym.${id}`)).join
 const STRINGS = {
   nb: {
     view: "Labyrinten og arenaen", kicker: "Bli sterk i labyrinten. Møt dem på arenaen.", menu: "Meny", mute: "Lyd av", unmute: "Lyd på", play: "Spill", back: "Tilbake", resume: "Fortsett", restart: "Start på nytt", leave: "Avslutt", together: "Spill sammen", settings: "Innstillinger", paused: "Pause",
-    "row.role": "Du er", knight: "Ridder", mage: "Magiker", "row.teams": "Antall lag", "row.size": "Spillere per lag", "row.skill": "Motstand", easy: "Lett", normal: "Middels", hard: "Vrien", music: "Musikk", sfx: "Effekter", language: "Språk", "exit.arcade": "Tilbake til arkaden", "exit.close": "Lukk", "exit.refused": "Lukk vinduet selv",
+    "row.name": "Navnet ditt", "name.roll": "Trill et nytt navn", "row.role": "Du er", knight: "Ridder", mage: "Magiker", "row.teams": "Antall lag", "row.size": "Spillere per lag", "row.skill": "Motstand", easy: "Lett", normal: "Middels", hard: "Vrien", music: "Musikk", sfx: "Effekter", language: "Språk", "exit.arcade": "Tilbake til arkaden", "exit.close": "Lukk", "exit.refused": "Lukk vinduet selv",
     turn: "Snu skjermen på tvers for å spille",
     "duel": "duell", "of": (n, k) => (k > 2 ? (n === 1 ? `Alle mot alle, ${k} spillere` : `${k} lag med ${n} på hvert`) : n === 1 ? "1 mot 1, duell" : `${n} mot ${n}`),
     "team.cyan": "Turkis", "team.coral": "Korall", "team.gold": "Gull", "team.violet": "Fiolett", "team.lime": "Grønn", "team.rose": "Rosa", "team.ivory": "Hvit", "team.blue": "Blå", you: "Du", sword: "Sverd", axe: "Øks", mace: "Stridsklubbe", shield: "Skjold", staff: "Stav", ember: "Ildstav", attack: "Slå", cast: "Kast", guard: "Dekk", health: "Helse", guardbar: "Dekning",
@@ -27,7 +27,7 @@ const STRINGS = {
   },
   en: {
     view: "The maze and the arena", kicker: "Grow strong in the maze. Meet them in the arena.", menu: "Menu", mute: "Mute", unmute: "Unmute", play: "Play", back: "Back", resume: "Resume", restart: "Restart", leave: "End match", together: "Play together", settings: "Settings", paused: "Paused",
-    "row.role": "You are", knight: "Knight", mage: "Mage", "row.teams": "Teams", "row.size": "Players per team", "row.skill": "Opposition", easy: "Easy", normal: "Medium", hard: "Hard", music: "Music", sfx: "Effects", language: "Language", "exit.arcade": "Back to arcade", "exit.close": "Close", "exit.refused": "Close the window yourself",
+    "row.name": "Your name", "name.roll": "Roll a new name", "row.role": "You are", knight: "Knight", mage: "Mage", "row.teams": "Teams", "row.size": "Players per team", "row.skill": "Opposition", easy: "Easy", normal: "Medium", hard: "Hard", music: "Music", sfx: "Effects", language: "Language", "exit.arcade": "Back to arcade", "exit.close": "Close", "exit.refused": "Close the window yourself",
     turn: "Turn the screen sideways to play",
     "duel": "duel", "of": (n, k) => (k > 2 ? (n === 1 ? `Everyone for themselves, ${k} players` : `${k} teams of ${n}`) : n === 1 ? "1 against 1, a duel" : `${n} against ${n}`),
     "team.cyan": "Cyan", "team.coral": "Coral", "team.gold": "Gold", "team.violet": "Violet", "team.lime": "Green", "team.rose": "Pink", "team.ivory": "White", "team.blue": "Blue", you: "You", sword: "Sword", axe: "Axe", mace: "Mace", shield: "Shield", staff: "Staff", ember: "Fire staff", attack: "Strike", cast: "Cast", guard: "Guard", health: "Health", guardbar: "Guard",

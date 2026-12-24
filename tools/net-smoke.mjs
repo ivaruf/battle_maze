@@ -5,7 +5,8 @@ import { createMatch } from "../js/sim/match.js";
 import { createHost, createGuest } from "../js/net/session.js";
 import { pack, unpack } from "../js/net/wire.js";
 import { createRng } from "../js/sim/rng.js";
-import { DT } from "../js/config.js";
+import { DT, COUNTS, SIZES, fits } from "../js/config.js";
+globalThis.document = { documentElement: {}, querySelectorAll: () => [], dispatchEvent() {} }; // as much of a page as js/i18n.js asks for
 
 { const i = { mx: 0.5, mz: -1, aim: 2, attack: true, guard: false, take: true, art: 2, pick: 0, far: 7.3 }, o = unpack(pack(i)); assert(Math.abs(o.mx - 0.5) < 0.01 && o.mz === -1 && Math.abs(o.aim - 2) < 1e-3 && o.attack && !o.guard && o.take && o.art === 2 && o.far === 7.3); assert.deepEqual(unpack(pack(null)), { mx: 0, mz: 0, aim: null, attack: false, guard: false, take: false, art: 0, pick: 0, far: null }); for (const art of [1, 2, 3]) assert.equal(unpack(pack({ art })).art, art); for (const pick of [1, 2]) { const p = unpack(pack({ pick })); assert(p.pick === pick && p.art === 0); } }
 // a match put away and taken up again somewhere else goes on the same
@@ -43,8 +44,14 @@ if (on("astray")) { let done = false; const r = play({ name: "one led astray", w
 if (on("away")) { const r = play({ name: "a guest away for eight seconds", way: [10, 30], loss: 0.01, seats: [0, 1, 2], act: (t, S) => { if (t === 12000) S[2].next = t + 8000; } }); same(r, "a guest away"); }
 if (on("leaves")) { const r = play({ name: "the host leaves", way: [10, 30], loss: 0.01, seats: [0, 1, 2], act: (t, S) => { if (t === 20000) S[0].dead = true; if (t === 20400) for (const q of [1, 2]) S[q].s = S[q].s.alone(); } }); assert(r.S[1].over && r.S[2].over && r.S[1].s.match.world.knights[0].bot, "the guests play on, a bot in the host's place"); }
 if (on("quits")) { const r = play({ name: "a guest quits", way: [10, 30], loss: 0.01, seats: [0, 1, 2], act: (t, S) => { if (t === 15000) { S[2].dead = true; S[0].s.leave(2); } } }); same(r, "a guest quits"); assert(r.S[1].s.match.world.knights[2].bot); }
+if (on("names")) {
+  const { TEST, LONGEST, clean, crew, esc } = await import("../js/names.js"), long = (l) => Math.max(...l.map((w) => w.length));
+  for (const lang in TEST.ROLL) for (const role in TEST.ROLL[lang]) { const [a, b] = TEST.ROLL[lang][role]; assert(long(a) + 1 + long(b) <= LONGEST, `${lang} ${role}: every rolled name fits`); }
+  for (const teams of COUNTS) for (const perTeam of SIZES) if (fits(teams, perTeam)) for (const seed of [0, 5, -7, 2 ** 31 - 1]) { const n = crew(createMatch({ seed: 1, teams, perTeam, humans: [0], delve: 9 }).world.knights, seed, { 0: "merlin" }); assert(n.every(Boolean) && new Set(n.map((s) => s.toLowerCase())).size === teams * perTeam, `${teams} x ${perTeam}: everybody has a name of their own`); }
+  assert.equal(clean("  Sir\u200b \n Ulv\u202e  "), "Sir Ulv"); assert.equal(clean("x".repeat(99)).length, LONGEST); for (const no of [null, 7, {}, "", " \u0000 "]) assert.equal(clean(no), ""); assert(!/[<>"]/.test(esc('<img src="x">')));
+}
 if (on("early")) { // a hello that gets here before the host has been told of the second lane is still heard, once and in order
-  globalThis.document = { documentElement: {}, querySelectorAll: () => [], dispatchEvent() {} }; const { hostOverWebRTC } = await import("../js/net/webrtc.js"); let pc, hear; const lane = (label) => ({ label, readyState: "open", send() {} }), got = [];
+   const { hostOverWebRTC } = await import("../js/net/webrtc.js"); let pc, hear; const lane = (label) => ({ label, readyState: "open", send() {} }), got = [];
   globalThis.fetch = async () => ({ ok: false }); globalThis.RTCPeerConnection = class { constructor() { pc = this; } async setRemoteDescription() {} async createAnswer() { return { type: "answer", sdp: "" }; } async setLocalDescription() {} close() {} };
   hostOverWebRTC({ on: (fn) => (hear = fn), off() {}, post() {}, close() {} }, (_, channel) => (channel.onMessage = (m) => got.push(m.n))); await hear({ type: "OFFER", from: "x", description: {} });
   const game = lane("game"), say = (n) => game.onmessage?.({ data: JSON.stringify({ n }) }); pc.ondatachannel({ channel: game }); say(1); say(2); pc.ondatachannel({ channel: lane("fast") }); say(3); assert.deepEqual(got, [1, 2, 3], "nothing said early is lost"); }

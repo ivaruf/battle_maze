@@ -2,18 +2,19 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
+// v0.7.4  Choose your own name, or roll one; the bots are named after knights and sorcerers of legend.
 // v0.7.3  Joining a game no longer hangs now and then.
 // v0.7.2  Online, devices no longer go out of step as the gates open.
 // v0.7.1  Raiders no longer hunt a knight who fell and came back far away.
 // v0.7.0  Two to eight teams, painted icons with a colour for each attack, more colour in the maze, and red ground you cannot miss.
-const VERSION = "v0.7.3";
+const VERSION = "v0.7.4";
 const MEDIA_VERSION = "m6";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
 const HEAVY = /\/(audio|vendor)\//; // fetched when first used, kept across releases
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/style.css",
-  "./js/audio.js", "./js/config.js", "./js/i18n.js", "./js/icons.js", "./js/input.js", "./js/intro.js", "./js/main.js", "./js/quality.js", "./js/screen.js", "./js/together.js", "./js/touch-guard.js", "./js/update.js",
+  "./js/audio.js", "./js/config.js", "./js/i18n.js", "./js/icons.js", "./js/input.js", "./js/intro.js", "./js/main.js", "./js/names.js", "./js/quality.js", "./js/screen.js", "./js/together.js", "./js/touch-guard.js", "./js/update.js",
   "./js/net/beat.js", "./js/net/codes.js", "./js/net/rendezvous.js", "./js/net/room.js", "./js/net/session.js", "./js/net/webrtc.js", "./js/net/wire.js",
   "./js/render/arena.js", "./js/render/chart.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js", "./js/render/sight.js",
   "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/maze.js", "./js/sim/mobs.js", "./js/sim/rng.js", "./js/sim/sight.js", "./js/sim/trig.js", "./js/sim/world.js",
