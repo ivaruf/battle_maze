@@ -9,7 +9,9 @@ import { SUN } from "./paint.js";
 import { createSight } from "./sight.js";
 import { TILE as T, WALL_H as H, TEAMS } from "../config.js";
 import { createRng } from "../sim/rng.js";
+import { SHAPES } from "../icons.js";
 
+const FLOWERS = [[0.98, 0.28, 0.5], [1, 0.78, 0.16], [0.62, 0.36, 0.98], [1, 0.46, 0.16], [0.98, 0.94, 0.9], [0.95, 0.2, 0.24]];
 const CHUNK = 28, CAP = 0.26, OUT = 0.07, TAU = Math.PI * 2;
 
 export function createArena(scene, paint, map) {
@@ -46,8 +48,9 @@ export function createArena(scene, paint, map) {
     g.placed(x, y, z, yaw, () => { for (const [a, b, ww, hh] of P) g.box((a + (ww - 1) / 2) * s, (b + (hh - 1) / 2) * s, 0, ww * s, hh * s, 0.06, { c: C.brass, metal: 0.65 }); });
   }
   function leaf(g, x, y, z, s, r) { const a = r() * TAU, q = 0.5 + r() * 0.7, c = [0.2 + r() * 0.3, 0.42 + r() * 0.22, 0.12], u = Math.cos(a) * s, v = Math.sin(a) * s; g.face([[x - u, y - v * 0.6, z], [x + v * q * 0.5, y - s * 0.5, z - s * 0.5], [x + u, y + v * 0.6, z - s * 0.2], [x - v * q * 0.5, y + s * 0.5, z - s * 0.1]], [x, y - 0.1, z + 1], { c }); }
-  function ivy(g, x, z, r, len) { for (let i = 0; i < 16; i++) { const t = i / 16; leaf(g, x + (r() - 0.5) * 0.7 * (1 - t * 0.6), H + 0.05 - t * len, z - 0.05 - r() * 0.05, 0.13 + r() * 0.06, r); } }
-  function bush(g, x, y, z, r, k = 1) { for (let i = 0; i < 12 * k * k * k; i++) { const a = r() * TAU, d = r() * 0.42 * k, c = [0.17 + r() * 0.26, 0.36 + r() * 0.2, 0.11], s = 0.13 + r() * 0.09, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, py = y + 0.1 + r() * 0.25; g.face([[px - s, py, pz - s * 0.4], [px, py + s * 0.5, pz - s], [px + s, py + s * 0.3, pz + s * 0.2], [px, py + s * 0.8, pz + s]], [px, py - 1, pz], { c }); } }
+  function ivy(g, x, z, r, len) { const f = r() < 0.6 ? FLOWERS[Math.floor(r() * 6)] : null; for (let i = 0; i < 16; i++) { const t = i / 16, px = x + (r() - 0.5) * 0.7 * (1 - t * 0.6), py = H + 0.05 - t * len; leaf(g, px, py, z - 0.05 - r() * 0.05, 0.13 + r() * 0.06, r); if (f && i % 3 === 1) flower(g, px, py, z - 0.17, 0.085, f, true); } }
+  function flower(g, x, y, z, s, c, hangs) { const P = (k, n, o) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, u = Math.sin(a) * s * k, v = Math.cos(a) * s * k; return hangs ? [x + u, y + v, z - o] : [x + u, y + o, z + v]; }), back = hangs ? [x, y, z + 1] : [x, y - 1, z]; g.face(P(1, 5, 0), back, { c }); g.face(P(0.4, 4, 0.02), back, { c: c[1] > 0.7 && c[2] < 0.3 ? [0.75, 0.3, 0.08] : [1, 0.85, 0.25] }); }
+  function bush(g, x, y, z, r, k = 1) { const f = r() < 0.75 ? FLOWERS[Math.floor(r() * 6)] : null; for (let i = 0; i < 12 * k * k * k; i++) { const a = r() * TAU, d = r() * 0.42 * k, c = [0.17 + r() * 0.26, 0.36 + r() * 0.2, 0.11], s = 0.13 + r() * 0.09, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, py = y + 0.1 + r() * 0.25; g.face([[px - s, py, pz - s * 0.4], [px, py + s * 0.5, pz - s], [px + s, py + s * 0.3, pz + s * 0.2], [px, py + s * 0.8, pz + s]], [px, py - 1, pz], { c }); if (f && i % 2) flower(g, px + s * 0.4, py + s * 0.9, pz - s * 0.2, 0.09 + r() * 0.05, f); } }
 
   /* ---------- the ring ---------- */
   const { r, th } = map, posts = [];
@@ -99,8 +102,12 @@ export function createArena(scene, paint, map) {
     site(s.x, s.z); trim.turned(8, [[0, 0.82], [0.16, 0.78], [0.2, 0.62], [0.42, 0.52]], { x: s.x, z: s.z, c: C.brassDark, metal: 0.55 }); trim.turned(8, [[0.42, 0.62], [0.5, 0.66], [0.56, 0.58]], { x: s.x, z: s.z, c: C.brass, metal: 0.8 });
   }
   const flags = [], pole = (x, z, y0, y1, team, size = 1) => { site(x, z); trim.turned(6, [[y0, 0.075], [y1, 0.055]], { x, z, c: C.wood }); trim.turned(6, [[y1, 0.05], [y1 + 0.1, 0.15], [y1 + 0.34, 0.02]], { x, z, c: C.brass, metal: 0.8 }); trim.box(x + 0.55 * size, y1 - 0.12, z, 1.2 * size, 0.07, 0.07, { c: C.brass, metal: 0.7 }); flags.push({ x: x + 0.6 * size, y: y1 - 0.16, z: z - 0.04, team, size }); };
-  map.spawns.forEach((list, t) => { const sx = t ? 1 : -1; for (const dz of [-5.6, 5.6]) pole(sx * (map.halfW - 0.75) - (t ? 0 : 0), dz, H, H + 3.4, t, 1.25); pole(sx * (map.halfW - 9.9), sx * 7.4, H, H + 2.6, t); });
-  posts.forEach(([x, z], i) => { if (i % 2 === 0) pole(x, z, H + 0.2, H + 2.2, x < -1 ? 0 : 1, 0.8); }); // pennants over every gate: which way is in, seen over the walls
+  // every side's banners stand on the stone round its courtyard, two on the outer wall and two further in
+  const mid = (list) => ({ x: list.reduce((s, p) => s + p.x, 0) / list.length, z: list.reduce((s, p) => s + p.z, 0) / list.length }), courts = map.spawns.map(mid), halls = map.halls.map(mid);
+  const nearest = (P, x, z) => P.reduce((b, p, i) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(P[b].x - x, P[b].z - z) ? i : b), 0);
+  const onWall = (x, z) => { let best = null, bd = 1e9; for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) if (map.at(tx, ty)) { const cx = map.X(tx) + T / 2, cz = map.Z(ty) - T / 2, d = Math.hypot(cx - x, cz - z); if (d < bd && !near(cx, cz)) (bd = d), (best = [cx, cz]); } return best; };
+  courts.forEach((c, t) => { const side = map.halfW - Math.abs(c.x) <= map.halfH - Math.abs(c.z), ox = side ? Math.sign(c.x) : 0, oz = side ? 0 : Math.sign(c.z), edge = (side ? map.halfW : map.halfH) - 0.75; for (const s of [-1, 1]) { pole(...onWall(ox ? ox * edge : c.x + s * 5.6, oz ? oz * edge : c.z + s * 5.6), H, H + 3.4, t, 1.25); pole(...onWall(c.x - ox * 5.5 + (oz ? s * 6.5 : 0), c.z - oz * 5.5 + (ox ? s * 6.5 : 0)), H, H + 2.6, t); } });
+  posts.forEach(([x, z], i) => { if (i % 2 === 0) pole(x, z, H + 0.2, H + 2.2, nearest(halls, x, z), 0.8); }); // pennants over every gate: whose way in it is, seen over the walls
 
   // the bars: iron with a brass foot rail, across every gate until they sink into the floor
   const iron = new Geo(); for (const g of map.gates) iron.placed(Math.sin(g.a) * (r + th / 2), 0, Math.cos(g.a) * (r + th / 2), g.a, () => {
@@ -113,7 +120,7 @@ export function createArena(scene, paint, map) {
   chunks.clear();
 
   // cloth: a swallowtail with the team's own shape on it, one mesh per team, waving in the shader
-  TEAMS.forEach((team) => {
+  TEAMS.slice(0, map.spawns.length).forEach((team) => {
     const g = new Geo(), N = 5, wd = 1.0, len = 1.7, y = (i) => -(i / N) * len;
     for (let i = 0; i < N; i++) { const cut = i === N - 1, f = [[-wd / 2, y(i), 0], [wd / 2, y(i), 0], [wd / 2, y(i + 1), 0], ...(cut ? [[0, y(i + 1) + 0.32, 0]] : []), [-wd / 2, y(i + 1), 0]], u = f.map((p) => [Math.max(0, -p[1] / len), 0]); if (cut) { g.face([f[0], f[1], f[3]], [0, 0, 1], { c: C.cloth, team: 1, uv2: [u[0], u[1], u[3]] }); g.face([f[1], f[2], f[3]], [0, 0, 1], { c: C.cloth, team: 1, uv2: [u[1], u[2], u[3]] }); g.face([f[0], f[3], f[4]], [0, 0, 1], { c: C.cloth, team: 1, uv2: [u[0], u[3], u[4]] }); } else g.face(f, [0, 0, 1], { c: C.cloth, team: 1, uv2: u }); }
     emblem(g, team.shape, 0, -0.72, -0.11, 0.34, { c: C.bone, wave: len });
@@ -126,7 +133,7 @@ export function createArena(scene, paint, map) {
   const floor = BABYLON.MeshBuilder.CreateGround("floor", { width: map.halfW * 2, height: map.halfH * 2, subdivisions: 32 }, scene); floor.material = paint.floor; floor.isPickable = false;
   const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 420, height: 420, subdivisions: 16 }, scene); sea.position.y = -2.6; sea.material = paint.sea; sea.isPickable = false;
   const half = new BABYLON.Vector2(map.halfW, map.halfH); paint.floor.setVector2("half_", half); paint.sea.setVector2("half_", half); paint.floor.setVector2("ring", new BABYLON.Vector2(map.r, map.th));
-  paint.floor.setTexture("baked", bakeLight(scene, map)); paint.floor.setTexture("sunmap", paintSun(scene));
+  paint.floor.setTexture("baked", bakeLight(scene, map)); paint.floor.setTexture("sunmap", paintSun(scene)); paint.floor.setTexture("stain", paintDye(scene, map, courts, halls, rng));
   const sight = createSight(scene, map); for (const m of [paint.floor, paint.stone, paint.solid]) m.setTexture("sight", sight.tex), m.setVector2("half_", half);
   /** what the local knight can see, laid over stone and floor; without one, everything */
   return { made: [...scene.meshes, ...scene.textures].filter((x) => !old.has(x)), look(hero, shut, dt) {
@@ -138,8 +145,23 @@ export function createArena(scene, paint, map) {
 /** a team's shape as a raised badge in the xy plane, facing -z */
 export function emblem(g, shape, x, y, z, s, o = {}) {
   const c = o.c ?? C.bone, back = [x, y, z + 1], wave = o.wave, put = (P) => g.face(P.map(([a, b]) => [x + a * s, y + b * s, z]), back, { c, uv2: P.map((p) => [wave ? Math.max(0, -(y + p[1] * s) / wave) : 0, 0]) });
-  if (shape === "chevron") { put([[-1, 0.55], [-0.45, 0.55], [0, 0], [0, -0.75]]); put([[1, 0.55], [0.45, 0.55], [0, 0], [0, -0.75]]); }
-  else put(Array.from({ length: 12 }, (_, i) => [Math.sin((i / 12) * TAU) * 0.72, Math.cos((i / 12) * TAU) * 0.72]));
+  for (const P of SHAPES[shape]) put(P);
+}
+
+/** the colour on the floor: each side's mosaic in its courtyard and its hall, their part of the key round the arena, a rug under every camp, a tile under every stand, petals */
+function paintDye(scene, map, courts, halls, rng) {
+  const k = 10, W = Math.round(map.halfW * 2 * k), D = Math.round(map.halfH * 2 * k), t = new BABYLON.DynamicTexture("stain", { width: W, height: D }, scene, true), g = t.getContext(); g.clearRect(0, 0, W, D);
+  const css = (c, a) => `rgba(${c.map((v) => Math.round(Math.min(1, v) * 255))},${a})`, put = (x, z, f, turn = 0) => { g.save(); g.translate((x + map.halfW) * k, (map.halfH - z) * k); g.rotate(turn); g.scale(k, k); f(); g.restore(); };
+  const disc = (r, c) => { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fillStyle = c; g.fill(); }, hoop = (r, wd, c, n = 0) => { g.lineWidth = wd; g.strokeStyle = c; g.setLineDash(n ? [(TAU * r) / n / 2, (TAU * r) / n / 2] : []); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.setLineDash([]); };
+  const sign = (shape, s, c) => { g.fillStyle = c; for (const P of SHAPES[shape]) { g.beginPath(); for (const [x, y] of P) g.lineTo(x * s, -y * s); g.closePath(); g.fill(); } }, pale = [0.99, 0.93, 0.8];
+  courts.forEach((c, i) => { const { rgb, shape } = TEAMS[i]; put(c.x, c.z, () => { disc(4.1, css(rgb, 0.85)); hoop(3.75, 0.16, css(pale, 0.9)); hoop(3.3, 0.42, css(pale, 0.75), 24); hoop(2.85, 0.1, css(pale, 0.9)); sign(shape, 1.9, css(pale, 0.95)); }); });
+  halls.forEach((c, i) => { const { rgb, shape } = TEAMS[i]; put(c.x, c.z, () => { disc(1.9, css(rgb, 0.85)); hoop(1.65, 0.12, css(pale, 0.9)); sign(shape, 1.05, css(pale, 0.95)); }); });
+  put(0, 0, () => { for (let i = 0; i < 72; i++) { const a = ((i + 0.5) / 72) * TAU, own = halls.reduce((b, h, j) => { const d = (q) => Math.abs(Math.atan2(Math.sin(a - Math.atan2(q.x, q.z)), Math.cos(a - Math.atan2(q.x, q.z)))); return d(h) < d(halls[b]) ? j : b; }, 0); g.lineWidth = i % 2 ? 1.36 : 0.5; g.strokeStyle = css(TEAMS[own].rgb, i % 2 ? 0.85 : 0.45); g.beginPath(); g.arc(0, 0, 10.07, a - Math.PI / 2 - TAU / 144, a - Math.PI / 2 + TAU / 144); g.stroke(); } });
+  const RUGS = [[[0.85, 0.42, 0.1], [0.98, 0.8, 0.3]], [[0.42, 0.2, 0.62], [0.95, 0.6, 0.85]], [[0.1, 0.32, 0.5], [0.95, 0.72, 0.25]]];
+  for (const c of map.camps) { const [a, b] = RUGS[(c.tier - 1) % 3]; put(c.x, c.z, () => { g.fillStyle = css(a, 0.82); g.fillRect(-1.3, -0.85, 2.6, 1.7); g.fillStyle = css(b, 0.85); for (const x of [-1.12, 0.96]) g.fillRect(x, -0.85, 0.16, 1.7); for (const x of [-0.5, 0, 0.5]) { g.beginPath(); g.moveTo(x, -0.5); g.lineTo(x + 0.25, 0); g.lineTo(x, 0.5); g.lineTo(x - 0.25, 0); g.fill(); } for (let i = 0; i < 9; i++) for (const s of [-1, 1]) g.fillRect(s * 1.36 - 0.06, -0.8 + i * 0.19, 0.12, 0.07); }, (c.id * 1.3) % 0.9 - 0.45); }
+  for (const s of map.stands) put(s.x, s.z, () => { disc(1.35, css([0.08, 0.42, 0.52], 0.8)); hoop(1.12, 0.2, css([1, 0.76, 0.25], 0.95), 16); });
+  for (let i = 0; i < map.w * map.h * 0.22; i++) { const x = (rng() - 0.5) * 2 * map.halfW, z = (rng() - 0.5) * 2 * map.halfH, c = FLOWERS[Math.floor(rng() * 5)]; if (map.at(map.tx(x), map.ty(z)) || Math.hypot(x, z) < map.r + map.th) continue; for (let n = 0; n < 5; n++) put(x + (rng() - 0.5) * 1.3, z + (rng() - 0.5) * 1.3, () => { g.fillStyle = css(c, 0.85); g.beginPath(); g.ellipse(0, 0, 0.1, 0.055, 0, 0, TAU); g.fill(); }, rng() * 3); }
+  t.update(true, true); t.hasAlpha = true; t.wrapU = t.wrapV = 0; t.anisotropicFilteringLevel = 4; return t;
 }
 
 /** the sun's shadow of every wall, and the dimness along their feet, painted from above once */

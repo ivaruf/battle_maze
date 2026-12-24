@@ -1,4 +1,4 @@
-/* sim-smoke.mjs — node tools/sim-smoke.mjs [rules | matches | seen | hands | mage]: one part, or all of them. Do the mazes hold, do matches end, do replays agree, and how do both sides grow?
+/* sim-smoke.mjs — node tools/sim-smoke.mjs [rules | teams | matches | seen | hands | mage]: one part, or all of them. Do the mazes hold, do matches end, do replays agree, and how do both sides grow?
  * Bot matches say how BOTS play. They are no evidence of how it feels, nor of any networked player count. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -6,7 +6,7 @@ import { createMatch, replay, theMap } from "../js/sim/match.js";
 import { build, validate } from "../js/sim/map.js";
 import { generate } from "../js/sim/maze.js";
 import { createWorld } from "../js/sim/world.js";
-import { WEAPONS, ARTS, ROLES, HZ, KNIGHT, LEVEL, MATCH, CAMP } from "../js/config.js";
+import { WEAPONS, ARTS, ROLES, HZ, KNIGHT, LEVEL, MATCH, CAMP, COUNTS, fits } from "../js/config.js";
 import { inSight } from "../js/sim/sight.js";
 import { trial, raid } from "./stand-in.mjs";
 
@@ -71,6 +71,13 @@ for (const [tier, captain, role] of [[1, false, "knight"], [1, false, "mage"], [
   { const { e, a, w } = duelAt("knight", 10, 6, ARTS.leap.windup + 10, (i) => [tap(3)(i)[0], { aim: Math.PI, attack: true }], knows("leap")); assert(!hits(e, 1).length && a.z > 1.5 && w.zones.length === 1, "nobody reaches a leaper in the air"); run(w, 20, () => []); assert(Math.abs(a.z - 6) < 2.4 && a.state !== "active", "and they come down where it was marked"); }
   { const c = map.cover[0], { a, w } = duelAt("knight", 10, 9, 60, (i) => [{ aim: Math.PI / 2, art: i === 0 ? 3 : 0, far: 9 }], knows("leap", (a) => Object.assign(a, { x: c.x - 2, z: c.z }))); assert(!w.map.blocked(a.x, a.z) && a.x < c.x, "no leap through stone"); }
   { const { w } = duelAt("mage", 7, 7, ARTS.storm.windup + 2, tap(2, { far: 4 })); assert(Math.abs(w.zones[0].z - 4) < 0.2, "it falls where the pointer is"); } }
+}
+
+// more than two sides: fair ground for each, and matches that end the same way twice
+if (on("teams")) {
+for (const n of COUNTS.slice(1)) for (let seed = 1; seed <= 40; seed++) { const m = theMap(seed, n), q = validate(m), of = m.spawns.map((_, t) => m.camps.filter((c) => c.side === t).length); assert.deepEqual(q.bad, [], `maze ${seed} for ${n}`); assert(m.spawns.length === n && m.halls.length === n && m.spawns.every((l) => l.length === 6)); assert(Math.max(...of) - Math.min(...of) <= n, `maze ${seed} for ${n}: raiders for everybody (${of})`); for (const c of m.camps) assert(m.spawns.flat().every((p) => Math.hypot(p.x - c.x, p.z - c.z) > 9), "nobody camps on a spawn"); }
+for (const n of COUNTS.slice(1)) { const m = createMatch({ seed: 7 + n, maze: n, teams: n, perTeam: 2, humans: [], delve: 1200, ticks: 4500 }), w = m.world; let falls = 0; while (w.phase !== "over") falls += m.step().filter((e) => e.type === "defeat").length; const r = replay(m.options, m.log); while (r.world.phase !== "over") r.step(); assert.equal(r.world.hash(), w.hash(), `${n} sides: played again, the same`); assert(w.score.length === n && w.knights.every((k) => k.team === k.id % n)); assert(falls > 5, "they meet"); console.log(`${n} sides of 2 bots: ${w.score.join(" ")}, ${falls} falls`); }
+assert(fits(8, 4) && !fits(6, 6) && !fits(2, 5));
 }
 
 // whole matches

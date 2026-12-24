@@ -99,6 +99,12 @@ export function build(spec) {
     }
   };
   nav(map);
+  // whose camp is it? With two sides the maze says; with more it is the nearest courtyard's, but nobody gets more than their share
+  if (map.camps.some((c) => c.side === undefined)) {
+    const most = Math.ceil(map.camps.length / map.spawns.length), has = map.spawns.map(() => 0), roads = map.spawns.map((list) => map.field(map.near(list[2].x, list[2].z)));
+    const pairs = map.camps.flatMap((c) => roads.map((f, side) => ({ c, side, d: f[map.near(c.x, c.z)] }))).sort((p, q) => p.d - q.d || p.c.id - q.c.id || p.side - q.side);
+    for (const { c, side } of pairs) if (c.side === undefined && has[side] < most) (c.side = side), has[side]++;
+  }
   return map;
 }
 
@@ -158,7 +164,9 @@ export function validate(map) {
   for (const c of map.camps) if (from(c) >= FAR) bad.push(`camp ${c.id} cannot be reached`);
   for (const s of map.halls.flat()) if (from(s) >= FAR) bad.push("a hall cannot reach the centre");
   // a cell's middle is the corner of four tiles, so a road measured in tiles may differ by one at either end
-  const best = stats.toCentre.map((d) => d[0]); if (Math.max(...best) - Math.min(...best) > 3.1) bad.push(`unfair roads: ${best}`);
+  const best = stats.toCentre.map((d) => d[0]); if (best.length === 2 && Math.max(...best) - Math.min(...best) > 3.1) bad.push(`unfair roads: ${best}`);
+  // with more sides it is the road from the hall that is walked over and over
+  stats.hall = map.halls.map((l) => m(Math.min(...l.map((s) => from(s))))); if (Math.max(...stats.hall) - Math.min(...stats.hall) > 22) bad.push(`unfair halls: ${stats.hall}`);
   // bottlenecks: with any one gate shut, every spawn must still get in
   for (const g of map.gates) {
     const seen = new Uint8Array(map.w * map.h), q = [centre]; seen[centre] = 1;

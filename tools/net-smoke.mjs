@@ -12,8 +12,8 @@ import { DT } from "../js/config.js";
 { const o = { seed: 9, maze: 4, perTeam: 4, humans: [], delve: 700, ticks: 2400, countdown: 1, level: 10 }, a = createMatch(o), b = createMatch(o); for (let i = 0; i < 2300; i++) { a.step(); if (i % 97 === 0) b.load(JSON.parse(JSON.stringify(a.save()))); else if (i % 41 === 0) b.load(a.save()); else b.step(); if (i % 40 === 5) assert.equal(a.world.hash(), b.world.hash(), `the same at ${i}`); } }
 
 /** one way: [least, most] ms; loss: share of packets on the fast lane; act(t, session) may interfere */
-function play({ name, way, loss, seats, ticks = 1500, drift = 0, act = () => {} }) {
-  const rng = createRng(77), options = { seed: 21, maze: 3, perTeam: 3, humans: seats, roles: { [seats[1]]: "mage" }, countdown: 90, delve: 450, ticks, level: 10 }, post = [], sent = {}, S = {}; let now = 0, bytes = 0, most = 0;
+function play({ name, way, loss, seats, ticks = 1500, drift = 0, teams = 2, act = () => {} }) {
+  const rng = createRng(77), options = { seed: 21, maze: 3, teams, perTeam: 3, humans: seats, roles: { [seats[1]]: "mage" }, countdown: 90, delve: 450, ticks, level: 10 }, post = [], sent = {}, S = {}; let now = 0, bytes = 0, most = 0;
   const ship = (from, to, v, fast) => { if (S[to]?.dead || S[from]?.dead) return; const size = v instanceof Uint8Array ? v.length : JSON.stringify(v).length; if (from === 0) (bytes += size), (most = Math.max(most, size)); if (fast && rng() < loss) return; const x = v instanceof Uint8Array ? v.slice() : JSON.parse(JSON.stringify(v)); post.push({ at: now + way[0] + rng() * (way[1] - way[0]) * (fast ? 1 : 2), from, to, v: x }); };
   const match = createMatch(options); S[0] = { s: createHost({ match, seats, mine: 0, send: (to, v, fast) => ship(0, to, v, fast) }), next: 0, ms: DT * 1000 };
   for (const q of seats.slice(1)) S[q] = { s: createGuest({ options, seats, mine: q, send: (v, fast) => ship(q, 0, v, fast) }), next: 40 + rng() * 60, ms: DT * 1000 * (1 + drift * (q % 2 ? 1 : -1)) };
@@ -37,6 +37,7 @@ const part = process.argv[2], on = (p) => !part || part === p;
 if (on("home")) { const r = play({ name: "one house", way: [2, 9], loss: 0.005, seats: [0, 1] }); same(r, "one house"); assert(r.leads[r.leads.length >> 1] <= 6); }
 if (on("far")) same(play({ name: "far apart", way: [45, 80], loss: 0.03, seats: [0, 1, 2, 3], drift: 0.002 }), "far apart");
 if (on("bad")) same(play({ name: "a bad line", way: [60, 220], loss: 0.15, seats: [0, 1, 2], drift: 0.01 }), "a bad line");
+if (on("sides")) same(play({ name: "six sides", way: [20, 60], loss: 0.03, seats: [0, 1, 3, 8], teams: 6 }), "six sides");
 if (on("ended")) { let done = false; const r = play({ name: "the host's match ended first", way: [10, 30], loss: 0.01, seats: [0, 1], act: (t, S) => { if (t > 15000 && !done) { done = true; S[0].s.match.world.left = 25; } } }); same(r, "the host's match ended first"); assert(r.S[1].over, "the guest is told"); }
 if (on("astray")) { let done = false; const r = play({ name: "one led astray", way: [10, 30], loss: 0.01, seats: [0, 1], act: (t, S) => { if (t > 15000 && !done) { done = true; const g = S[1].s; g.receive({ t: "check", n: (Math.floor(g.tick / 90) + 1) * 90, h: "nonsense" }); } } }); same(r, "one led astray"); assert(r.S[1].s.desyncs >= 1, "it was noticed"); }
 if (on("away")) { const r = play({ name: "a guest away for eight seconds", way: [10, 30], loss: 0.01, seats: [0, 1, 2], act: (t, S) => { if (t === 12000) S[2].next = t + 8000; } }); same(r, "a guest away"); }

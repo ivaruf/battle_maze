@@ -28,7 +28,7 @@ const COMMON = `
     vec3 env = mix(vec3(.2,.27,.36), mix(vec3(.78,.74,.66), vec3(.86,.95,1.), smoothstep(.55,.95,h)), smoothstep(.38,.6,h));
     c = mix(c, base*env*1.55, metal*.6);
     c += vec3(1.,.92,.74)*pow(max(dot(normalize(V+SUN), N), 0.), 38.)*metal*.9;
-    return c;
+    return max(mix(vec3(dot(c, vec3(.3,.55,.15))), c, 1.2), 0.); // the colours of a clear day
   }`;
 const VERT = `precision highp float;
   attribute vec3 position; attribute vec3 normal; attribute vec4 color; attribute vec2 uv; attribute vec2 uv2;
@@ -87,7 +87,7 @@ const FRAG = `precision highp float;
     #endif
     gl_FragColor = vec4(c,1.);
   }`;
-const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform vec2 ring; uniform sampler2D baked; uniform sampler2D sunmap;
+const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform vec2 ring; uniform sampler2D baked; uniform sampler2D sunmap; uniform sampler2D stain;
   ${COMMON}
   void main(){
     vec2 p = vP.xz; float d = length(p); vec3 c;
@@ -101,8 +101,9 @@ const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform
       vec2 q = p/1.5; float row = floor(q.y); q.x += hash(vec2(row,3.))*.6; vec2 g = floor(q), f = fract(q)*1.5; if (hash(g+9.) > .55) { f.x = mod(f.x,.75); float hi = min(f.x,.75-f.x); f.x = hi; } else f.x = min(f.x,1.5-f.x);
       float e = min(f.x, min(f.y,1.5-f.y)); c = vec3(.82,.68,.52)*(.88+.2*hash(g)); c *= mix(.74,1.,smoothstep(.01,.05,e));
     }
+    vec2 t = vec2(vP.x/half_.x, vP.z/half_.y)*.5+.5; vec4 dye = texture2D(stain, t); c = mix(c, dye.rgb/max(dye.a,.01)*(.55+.6*dot(c,vec3(.3,.55,.15))), dye.a); // rugs, mosaic, petals: the joints of the stone show through
     c *= .93+.14*noise(p*2.1); c *= .97+.06*noise(p*17.);
-    vec2 t = vec2(vP.x/half_.x, vP.z/half_.y)*.5+.5; float sh = texture2D(baked, t).r;
+    float sh = texture2D(baked, t).r;
     c *= mix(vec3(.4,.45,.62), vec3(1.08,1.02,.94), sh);
     c = unseen(c, inSight(vP, .1), .3);
     gl_FragColor = vec4(c,1.);
@@ -132,7 +133,10 @@ const GLOW = {
   orb: `float r = length(vU*2.-1.), hot = step(1.5, vTint.a); vec3 heart = mix(vec3(1.), vec3(1.,.86,.4), hot), mid = mix(mix(vTint.rgb, vec3(1.), .35), vec3(1.,.5,.1), hot); vec3 c = mix(heart, mid, smoothstep(.12,.36,r)); c = mix(c, vTint.rgb, smoothstep(.34,.52,r)); c = mix(c, vTint.rgb*.35, smoothstep(.54,.64,r)); gl_FragColor = vec4(c, (1.-smoothstep(.64,.7,r)) + .35*step(.64,r)*pow(max(1.-r,0.)/.36,1.5));`,
   spark: `vec2 q = vU*2.-1.; gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), max(1.-abs(q.x)*2.,0.)*.8), vTint.a*max(1.-abs(q.x),0.)*smoothstep(1.,.2,abs(q.y)));`,
   // vU.x runs along the cut, .y outwards; the bright edge is where the blade is now
-  sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); if (k > .5) { float e = max(smoothstep(.93,.99,vU.y), max(smoothstep(.03,.0,vU.x), smoothstep(.97,1.,vU.x))); a = (.5+.5*e)*smoothstep(0.,.3,p); } gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), k > .5 ? 0. : .55*tail), a*.8);`,
+  sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); vec3 c = mix(vTint.rgb, vec3(1.), .55*tail);
+    if (k > .5) { float e = max(smoothstep(.93,.99,vU.y), k > 2.5 ? 0. : max(smoothstep(.03,.0,vU.x), smoothstep(.97,1.,vU.x))); a = (.5+.5*e)*smoothstep(0.,.3,p); c = vTint.rgb;
+      if (k > 1.5) { float q = fract(vTint.a), full = step(vU.y, q), front = smoothstep(.09,0.,q-vU.y)*full; a = max(mix(.62,.94,full), e)*smoothstep(0.,.06,q)*1.25; c = mix(c*mix(.72,1.,full), vec3(1.,.62,.3), max(front*.75, e*.35)); } } // an opponent's: nearly solid red, filling from them outwards, full when it falls
+    gl_FragColor = vec4(c, a*.8);`,
   ring: `vec2 q = vU*2.-1.; float r = length(q), a = atan(q.x,q.y); float b = smoothstep(.62,.66,r)*(1.-smoothstep(.74,.78,r))*step(.32, abs(a)); float tip = step(.7,q.y)*step(abs(q.x),(1.-q.y)*.75); gl_FragColor = vec4(vTint.rgb, vTint.a*max(max(b,tip), .16*(1.-smoothstep(.5,.66,r))));`,
 };
 
@@ -148,7 +152,7 @@ export function createPaint(scene) {
     solid: make("bmSolid", VERT, FRAG, A, ["half_"], ["#define HOLE", "#define FOG"], ["sight"]),
     knight: make("bmKnight", VERT, FRAG, [...A, "tint"], [], ["#define TINT"]),
     flag: make("bmFlag", VERT, FRAG, [...A, "tint"], [], ["#define TINT", "#define FLAG", "#define HOLE"]),
-    floor: make("bmFloor", FLAT_V, FLOOR, ["position"], ["half_", "ring"], ["#define FOG"], ["baked", "sight", "sunmap"]),
+    floor: make("bmFloor", FLAT_V, FLOOR, ["position"], ["half_", "ring"], ["#define FOG"], ["baked", "sight", "sunmap", "stain"]),
     sea: make("bmSea", FLAT_V, SEA, ["position"], ["half_"]),
   };
   out.flag.backFaceCulling = false;

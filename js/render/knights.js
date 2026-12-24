@@ -16,7 +16,8 @@ import { Geo, Crowd, C } from "./kit.js";
 import { emblem } from "./arena.js";
 import { TEAMS, TIERS, WEAPONS, ARMS, ARTS, armOf, KNIGHT, HZ } from "../config.js";
 
-const MAX = 16, MOB = 44, FAR = 27, L = { arm: 0.27, fore: 0.27, thigh: 0.36, shin: 0.38 }, HIP = 0.76, CHEST = 0.5;
+const MAX = 32, MOB = 44, FAR = 27, L = { arm: 0.27, fore: 0.27, thigh: 0.36, shin: 0.38 }, HIP = 0.76, CHEST = 0.5;
+const RED = [0.93, 0.03, 0.02]; // the ground an opponent is about to strike, and nothing else in the game
 const M = () => new Float32Array(16);
 function mul(o, a, b) { for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + a[r * 4 + 3] * b[12 + c]; return o; }
 /** axes from a "down the limb" direction and a hint of which way is forward */
@@ -225,10 +226,10 @@ export function createKnights(scene, paint, world, stands) {
         if (k.alive && (k.firm > 0 || k.cold > 0)) { const s = 1.5 + 0.08 * Math.sin(time * 9), c = k.firm > 0 ? [1, 0.78, 0.3] : [0.45, 0.8, 1]; euler(P, m.x, 0.95, m.z, 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= s; halo.put(P, c[0], c[1], c[2], 0.75 * a); } // standing fast, or slowed
         const W = armOf(k), sw = sweeps[k.using ?? k.weapon]; euler(P, m.x, 1.02, m.z, k.yaw, 0, 0);
         if (W.reach && (k.state === "active" || (k.state === "recover" && k.t > W.recover - 4))) { const p = (k.state === "active" ? W.active - k.t + part : W.active + W.recover - k.t + part) / (W.active + 4); sw.put(P, ...team.rgb, Math.min(0.99, Math.max(0.01, p))); }
-        else if (k.state === "windup" && mine !== null && !W.delay && k.team !== world.knights[mine].team && m.seen > 0.5) { P[13] = 0.07; sw.put(P, 0.8, 0.05, 0.03, 1 + Math.min(0.99, (k.wind - k.t + part) / k.wind)); } // an opponent's blow shows its ground before it falls
+        else if (k.state === "windup" && mine !== null && !W.delay && k.team !== world.knights[mine].team && m.seen > 0.5) { P[13] = 0.07; sw.put(P, ...RED, (W.r ? 3 : 2) + Math.min(0.99, (k.wind - k.t + part) / k.wind)); } // an opponent's blow shows its ground before it falls
         if (k.id === mine && k.alive) { euler(P, m.x, 0.05, m.z, m.yaw, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 0.98; mark.put(P, 1, 0.9, 0.55, 0.95); }
       }
-      for (const b of world.zones) if (ARTS[b.weapon].delay && b.t > 0 && b.t <= b.wind && (mine === null || spot(b))) { euler(P, b.x, 0.075, b.z, 0, 0, 0); const foe = mine !== null && b.team !== world.knights[mine].team, c = foe ? [0.8, 0.05, 0.03] : TEAMS[b.team].rgb; sweeps[b.weapon].put(P, c[0], c[1], c[2], 1 + Math.min(0.99, 0.2 + (0.8 * (b.wind - b.t + part)) / b.wind)); } // get off it
+      for (const b of world.zones) if (ARTS[b.weapon].delay && b.t > 0 && b.t <= b.wind && (mine === null || spot(b))) { euler(P, b.x, 0.075, b.z, 0, 0, 0); const foe = mine !== null && b.team !== world.knights[mine].team, c = foe ? RED : TEAMS[b.team].rgb; sweeps[b.weapon].put(P, c[0], c[1], c[2], (foe ? 3 : 1) + Math.min(0.99, 0.2 + (0.8 * (b.wind - b.t + part)) / b.wind)); } // get off it
       world.stands.forEach((s) => { // the prize turns slowly over its stand, and the stand stays dark while it is gone
         const v = shown[s.id] = Math.max(0, Math.min(1, (shown[s.id] ?? 0) + (mine === null || spot(s) ? dt : -dt) * 6)); if (s.back > 0 || v < 0.03) return; const y = 1.0 + Math.sin(time * 1.6 + s.id) * 0.07, a = time * 0.9 + s.id; euler(P, s.x, y, s.z, s.kind === "shield" ? Math.sin(a) * 0.7 + Math.PI : a, 0, s.kind === "shield" ? 0 : 0.22); if (s.kind === "shield") P[13] += 0.35; for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.12; crowd[s.kind].put(P, 0.95, 0.72, 0.3, v < 1 ? v : 1.22 + 0.1 * Math.sin(time * 3 + s.id));
         euler(P, s.x, 1.35, s.z, 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.5; halo.put(P, 1, 0.68, 0.22, v * (0.5 + 0.08 * Math.sin(time * 3 + s.id))); euler(P, s.x + 0.4, 0.03, s.z - 0.35, 0, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.25; shade.put(P, 0.05, 0.07, 0.14, 0.55 * v);

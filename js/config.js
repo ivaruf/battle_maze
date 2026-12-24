@@ -114,11 +114,20 @@ export const TIERS = [null, { hp: 1, might: 1, xp: 1, rgb: [0.72, 0.5, 0.24] }, 
 // see and keep: metres at which a raider notices a knight, and loses them again. gang: how many strike at one knight at once
 export const CAMP = { wake: 26, beat: 6, refill: 45 * HZ, see: 10, keep: 15, leash: 14, gang: 2 };
 
-// Two teams for now; the shape is part of the identity, never the colour alone.
+// The shape is part of the identity, never the colour alone. `rgb` is cloth in the sun, `css` the same on a dark panel.
 export const TEAMS = [
   { id: 0, key: "team.cyan", shape: "chevron", css: "#2fd0cf", rgb: [0.1, 0.66, 0.7] },
   { id: 1, key: "team.coral", shape: "disc", css: "#ff6b57", rgb: [0.93, 0.24, 0.2] },
+  { id: 2, key: "team.gold", shape: "star", css: "#ffcf3f", rgb: [1, 0.72, 0.08] },
+  { id: 3, key: "team.violet", shape: "diamond", css: "#b58cff", rgb: [0.46, 0.22, 0.86] },
+  { id: 4, key: "team.lime", shape: "peak", css: "#9fdc4a", rgb: [0.36, 0.7, 0.12] },
+  { id: 5, key: "team.rose", shape: "heart", css: "#ff86c8", rgb: [0.95, 0.32, 0.62] },
+  { id: 6, key: "team.ivory", shape: "cross", css: "#f6efdf", rgb: [0.95, 0.92, 0.84] },
+  { id: 7, key: "team.blue", shape: "tower", css: "#6f9bff", rgb: [0.12, 0.26, 0.84] },
 ];
+/** what can be asked for, and how many knights one match may hold */
+export const COUNTS = [2, 3, 4, 6, 8], SIZES = [1, 2, 4, 6], CROWD = 32;
+export const fits = (teams, size) => SIZES.includes(size) && teams * size <= CROWD;
 
 /*
  * How bots differ. tell: extra ticks of wind-up, so a person can see a blow coming and answer it. react: ticks before a

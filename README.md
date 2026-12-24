@@ -1,8 +1,8 @@
 # Battle Maze
 
 A medieval melee in a stone labyrinth full of raiders. For three minutes the arena in the middle is barred: clear camps, grow
-to level 10 at most, find better gear. Then the gates sink, the raiders are gone, and the two sides meet for two and a half minutes.
-Play as a knight or a mage. Two teams of 1, 2, 4 or 6: you, whoever joins you, and bots in the empty places. Most knights felled wins; raiders give levels, never points.
+to level 10 at most, find better gear. Then the gates sink, the raiders are gone, and the teams meet for two and a half minutes.
+Play as a knight or a mage. Two, three, four, six or eight teams of 1, 2, 4 or 6, 32 fighters at most: you, whoever joins you, and bots in the empty places. Most knights felled wins; raiders give levels, never points.
 
 | | Keyboard and mouse | Touch |
 | --- | --- | --- |

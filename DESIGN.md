@@ -10,9 +10,10 @@ you take the shortcut or go back for the shield?*
 | 1. Conventions, 2. one duel, 3. one complete match | built |
 | A larger maze full of raiders, levels, then the face-off (Ivar, 2026-12-23) | built, v0.4.0 |
 | Special attacks at two levels, and playing together (Ivar, 2026-12-24) | built, v0.5.0 |
-| A choice of two at level 3 and 7, a great attack at 10 (Ivar, after Pokémon Unite) | built: this checkpoint (v0.6.0) |
+| A choice of two at level 3 and 7, a great attack at 10 (Ivar, after Pokémon Unite) | built, v0.6.0 |
+| 2 to 8 teams, painted icons, more colour, warnings you cannot miss (Ivar, 2026-12-24) | built: this checkpoint (v0.7.0) |
 | Roles (Ivar, 2026-12-23: tank, damage, healer) | the mage and the arena's cover are built; next the guardian, then the healer |
-| 4. Gold Rush, Hardcore Labyrinth, free-for-all, 3 to 8 teams, PvE | not started. Generated mazes: built, `maze.js` |
+| 4. Gold Rush, Hardcore Labyrinth, PvE | not started. Free-for-all is 3 to 8 teams of one. Generated mazes: built, `maze.js` |
 | 5. Swarm baseline and trace format | only `battleMaze.trace()`; the format is to be settled with Astra |
 
 ## Files
@@ -74,6 +75,19 @@ Ivar asked: one host over WebRTC like the arcade, or more ambitious? The connect
 Measured on a made-up network, hands moved by a script, no person: 10 to 30 ms each way, a press is settled after 133 ms; 45 to 80 ms and
 3 % lost, 264 ms; 60 to 220 ms and 15 % lost, 417 ms and 4.9 KB/s to each guest. Your own knight was moved at most 6 cm at p99. Two
 real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerprint ever differed. Never tried: two phones, two networks, the relay.
+
+## More than two teams (v0.7.0)
+
+- **2, 3, 4, 6 or 8 teams, 32 fighters at most** (`COUNTS`, `SIZES`, `CROWD` in `config.js`). Two-team mazes are the same as
+  before, byte for byte. With more, the maze is mirrored both ways, each team has a courtyard, a hall and a road
+  straight from the hall to a gate, and spare courtyards hold a captain's camp. Three teams use every other place of six.
+- **A team is a colour, a shape and a place.** Shapes are cut from one list (`SHAPES` in `icons.js`) for banners, shields,
+  score strip and floor. Red is kept for the ground an opponent is about to strike.
+- **Icons are painted, each attack with a button colour of its own** (`HUE`), so the hand learns fire from ice.
+- **The warning** is nearly solid and fills outwards from the opponent; full is when the blow falls. Your own side's
+  marks keep their team colour and stay fainter.
+- Checked in `sim-smoke teams` (40 mazes for each count, matches replayed to the same end) and `net-smoke sides`. Bot matches
+  say nothing of how 8 x 4 feels, no phone has been measured with 32 fighters, and it is no networked player count.
 
 ## Special attacks (v0.6.0)
 
