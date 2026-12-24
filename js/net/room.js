@@ -12,7 +12,7 @@ import { createMatch } from "../sim/match.js";
 import * as config from "../config.js";
 
 export const NAMES = ["Brage", "Hild", "Sverre", "Tora", "Magne", "Liv", "Odd", "Ragna", "Kåre", "Vigdis", "Geir", "Eir", "Sigrid", "Torgeir", "Astrid", "Halvor", "Gudrun", "Eirik", "Leiv", "Solveig", "Frode", "Åse", "Trond", "Borghild", "Arne", "Signe", "Harald", "Unni", "Steinar", "Gro", "Roar", "Turid", "Egil", "Siv", "Inga", "Tore"];
-const { SIZES, COUNTS, fits } = config, LEVELS = ["easy", "normal", "hard"], ROLE = Object.keys(config.ROLES), PEOPLE = 12;
+const { SIZES, COUNTS, fits } = config, LEVELS = ["easy", "normal", "hard"], ROLE = Object.keys(config.ROLES), PEOPLE = 12, WAIT = 10000;
 /** the most knights a side can have when there are this many sides */
 const most = (teams) => Math.max(...SIZES.filter((s) => fits(teams, s)));
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
@@ -72,6 +72,7 @@ export function createRoom(on) {
       try {
         const d = await joinRendezvous(code); if (my !== turn) { d.channel.close(); return void d.close?.(); } door = d; line = d.channel; line.onMessage = heard;
         line.onClose = () => { if (line !== d.channel) return; line = null; room.state = "none"; room.note = { key: "err.hostGone", bad: true }; door?.close?.(); door = null; on.gone(null); change(); }; line.send({ t: "hello", print: print(), role });
+        setTimeout(() => { if (line !== d.channel || room.state !== "opening") return; self.close(); room.note = { key: "err.noAnswer", bad: true }; change(); }, WAIT); // a host that never answers must not leave anybody waiting for ever
       } catch (e) { if (my !== turn) return; room.state = "none"; room.note = { key: e.key ?? "err.noAnswer", args: e.args, bad: true }; change(); }
     },
     /** what I want to be: { role } or { side } */
