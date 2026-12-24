@@ -14,7 +14,7 @@
  */
 import { Geo, Crowd, C } from "./kit.js";
 import { emblem } from "./arena.js";
-import { TEAMS, TIERS, WEAPONS, ARMS, armOf, KNIGHT, HZ } from "../config.js";
+import { TEAMS, TIERS, WEAPONS, ARMS, ARTS, armOf, KNIGHT, HZ } from "../config.js";
 
 const MAX = 16, MOB = 44, FAR = 27, L = { arm: 0.27, fore: 0.27, thigh: 0.36, shin: 0.38 }, HIP = 0.76, CHEST = 0.5;
 const M = () => new Float32Array(16);
@@ -122,9 +122,9 @@ export function createKnights(scene, paint, world, stands) {
   for (const [k, f] of Object.entries(PIECES)) { const g = new Geo(); f(g); crowd[k] = new Crowd(g.mesh(k, scene, paint.knight), (camp.has(k) ? MOB : MAX) * (many[k] ?? 1)); }
   const badge = TEAMS.map((t) => { const g = new Geo(); emblem(g, t.shape, 0, 0, 0, 1, {}); return new Crowd(g.mesh(`badge-${t.shape}`, scene, paint.knight), MAX * 3); });
   const quad = (name, mat, max, flat) => { const m = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData(); v.positions = flat ? [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1] : [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]; v.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; v.indices = [0, 1, 2, 0, 2, 3]; v.applyToMesh(m); m.material = mat; m.isPickable = false; return new Crowd(m, max); };
-  const shade = quad("shade", paint.blob, (MAX + MOB) * 2 + stands.length, true), halo = quad("halo", paint.halo, stands.length * 2 + MAX, false), mark = quad("mark", paint.ring, 1, true); mark.mesh.alphaIndex = 2; shade.mesh.alphaIndex = 1;
+  const shade = quad("shade", paint.blob, (MAX + MOB) * 2 + stands.length, true), halo = quad("halo", paint.halo, stands.length * 2 + MAX * 2 + MOB, false), mark = quad("mark", paint.ring, 1, true); mark.mesh.alphaIndex = 2; shade.mesh.alphaIndex = 1;
   // the cut of each weapon as a sheet of light, and (for the heavy ones) the ground it is about to cover
-  const sweeps = {}; for (const [k, W] of Object.entries(ARMS)) { if (k === "blink") continue; const m = new BABYLON.Mesh(`sweep-${k}`, scene), v = new BABYLON.VertexData(), P = [], U = [], I = [], N = W.delay || W.reach > 2.5 ? 40 : 18, r0 = W.delay ? 0.02 : 0.55, r1 = W.delay ? W.r : W.speed ? 7 : W.dash ? 5.6 : W.reach + 0.25; for (let i = 0; i <= N; i++) { const a = W.dash ? 0 : (W.delay ? 6.2832 : W.arc ?? 0) * (0.5 - i / N) * -1, lane = W.speed ? (i / N - 0.5) * 2 * W.size * 1.5 : W.dash ? (i / N - 0.5) * 2.1 : 0; for (const [j, r] of [r0, r1].entries()) { P.push(lane + Math.sin(a) * r, 0, Math.cos(a) * r); U.push(1 - i / N, j); } if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); } v.positions = P; v.uvs = U; v.indices = I; v.applyToMesh(m); m.material = paint.sweep; m.isPickable = false; m.alphaIndex = 3; sweeps[k] = new Crowd(m, k === "storm" ? MAX : MAX * 2 + MOB); }
+  const sweeps = {}; for (const [k, W] of Object.entries(ARMS)) { if (k === "blink" || k === "brace") continue; const round = !!W.r; const m = new BABYLON.Mesh(`sweep-${k}`, scene), v = new BABYLON.VertexData(), P = [], U = [], I = [], N = round || W.fan || W.reach > 2.5 ? 40 : 18, r0 = round ? 0.02 : 0.55, r1 = round ? W.r : W.speed ? 7 : W.dash ? 5.6 : W.reach + 0.25; for (let i = 0; i <= N; i++) { const a = W.dash ? 0 : (round ? 6.2832 : W.arc ?? 0) * (0.5 - i / N) * -1, lane = W.speed && !W.fan ? (i / N - 0.5) * 2 * W.size * 1.5 : W.dash ? (i / N - 0.5) * 2.1 : 0; for (const [j, r] of [r0, r1].entries()) { P.push(lane + Math.sin(a) * r, 0, Math.cos(a) * r); U.push(1 - i / N, j); } if (i < N) I.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); } v.positions = P; v.uvs = U; v.indices = I; v.applyToMesh(m); m.material = paint.sweep; m.isPickable = false; m.alphaIndex = 3; sweeps[k] = new Crowd(m, W.delay ? MAX * 4 : MAX * 2 + MOB); }
 
   const mind = world.units.map(() => ({ x: 0, z: 0, yaw: 0, phase: Math.random() * 6, run: 0, mx: 0, mz: 1, h: [0.34, 0.85, 0.2], d: [0.2, 0.7, 0.7], s: [-0.34, 0.95, 0.15], sf: [-0.5, 0, 0.85], twist: 0, lean: 0, low: 0, kneel: 0, fade: 0, seen: 1, flash: 0, tail: [], swing: null, dead: 0 }));
   const root = M(), body = M(), head = M(), A = M(), B = M(), P = M(), Q = M(), I = M(); I[0] = I[5] = I[10] = I[15] = 1;
@@ -140,13 +140,17 @@ export function createKnights(scene, paint, world, stands) {
     if (k.up) { // braced
       low = 0.1; lean = 0.1; e = fast; if (k.shield) (s = [-0.06, 1.08, 0.42]), (sf = [0.05, 0.08, 1]), (h = [0.42, 0.95, 0.02]), (d = [0.25, 0.85, 0.35]); else (h = [0.28, 1.02, 0.42]), (d = [-0.94, 0.34, 0.1]);
     }
-    m.whirl = 0;
+    m.whirl = 0; m.air = 0;
     if (k.using === "whirl") { // drawn back low, then once round with everything behind it
       const p = Math.min(1, Math.max(0, 1 - (k.t - tickPart) / (k.state === "windup" ? k.wind : W[k.state]))); e = k.state === "active" ? 1 : fast; low = 0.17; lean = 0.1;
       if (k.state === "windup") (twist = 0.75 * p), (h = [0.5, 0.95, -0.12]), (d = [0.8, 0.12, -0.55]); else (h = [0.5, 1, 0.2]), (d = [0.97, 0.08, 0.25]), (twist = k.state === "active" ? 0.2 : 0.2 * (1 - p)); if (k.state === "active") m.whirl = -6.2832 * p; s = k.shield ? [-0.4, 1.02, 0.1] : [-0.5, 0.95, -0.1];
     } else if (k.using === "charge") { // behind the shoulder
       e = fast; low = k.state === "windup" ? 0.2 : 0.1; lean = k.state === "windup" ? 0.05 : 0.5; h = k.state === "windup" ? [0.4, 0.8, -0.2] : [0.3, 0.98, 0.42]; d = [0, 0.12, 1]; s = [-0.08, 1.08, 0.44]; sf = [0.05, 0.08, 1];
-    } else if (k.using === "storm") { // the staff held up in both hands, then brought down
+    } else if (k.using === "quake" || k.using === "leap") { // high over the head, and down into the ground
+      const p = Math.min(1, Math.max(0, 1 - (k.t - tickPart) / (k.state === "windup" ? k.wind : W[k.state]))), jump = k.using === "leap", up = k.state === "windup" || (jump && k.state === "active" && p < 0.8); e = fast;
+      if (jump && k.state === "active") m.air = 4 * W.leap * p * (1 - p);
+      h = up ? [0.2, 1.5, -0.05] : [0.12, 0.62, 0.5]; d = up ? [0.05, 0.6, -0.8] : [0, -0.5, 0.85]; s = up ? [-0.3, 1.25, 0.25] : [-0.3, 0.7, 0.4]; lean = up ? -0.15 : 0.45; low = k.state === "windup" ? (jump ? 0.3 * p : 0.05) : up ? 0 : 0.26;
+    } else if (k.using === "storm" || k.using === "meteor" || k.using === "frost") { // the staff held up in both hands, then brought down
       const up = k.state === "windup"; e = fast; h = up ? [0.22, 1.42, 0.2] : [0.16, 0.9, 0.5]; d = up ? [0, 1, 0.05] : [0, 0.6, 0.8]; s = up ? [-0.22, 1.4, 0.2] : [-0.2, 0.95, 0.4]; lean = up ? -0.12 : 0.3; low = up ? 0 : 0.12;
     } else if (W.speed) { // a staff stands beside you, is drawn back, and is thrust at whoever is to have it
       if (!k.up) (h = [0.4, 0.98 + bob, 0.2]), (d = [0.06, 0.97, 0.12 + m.run * 0.25]);
@@ -171,7 +175,7 @@ export function createKnights(scene, paint, world, stands) {
 
   const grown = M();
   function draw(k, m, team, alpha, time) {
-    const mage = k.role === "mage", boss = k.kind === "captain", low = !!k.kind && !boss, [r, g, b] = team.rgb, t = alpha >= 1 ? 1 + m.flash : alpha, size = k.size ?? 1, hipY = HIP - m.low - m.kneel * 0.32 + Math.abs(Math.cos(m.phase)) * 0.05 * m.run;
+    const mage = k.role === "mage", boss = k.kind === "captain", low = !!k.kind && !boss, [r, g, b] = team.rgb, t = alpha >= 1 ? 1 + m.flash : alpha, size = k.size ?? 1, hipY = HIP - m.low - m.kneel * 0.32 + Math.abs(Math.cos(m.phase)) * 0.05 * m.run + (m.air ?? 0);
     // a captain is simply larger: every piece is grown about the ground between the feet
     const put = size === 1 ? (c, x) => c.put(x, r, g, b, t) : (c, x) => { for (let i = 0; i < 16; i++) grown[i] = i % 4 < 3 ? x[i] * size : x[i]; grown[12] += m.x * (1 - size); grown[14] += m.z * (1 - size); c.put(grown, r, g, b, t); };
     euler(root, m.x, 0, m.z, m.yaw, 0, 0); euler(P, 0, hipY, 0, m.twist, m.lean, 0); mul(body, P, root); put(k.kind ? crowd.coat : mage ? crowd.robe : crowd.torso, body);
@@ -189,7 +193,7 @@ export function createKnights(scene, paint, world, stands) {
     // feet: a stride along the way the knight is actually moving, whichever way they face
     for (const side of [1, -1]) {
       const ph = m.phase + (side > 0 ? 0 : Math.PI), st = Math.sin(ph) * 0.34 * m.run, up = Math.max(0, Math.cos(ph)) * 0.24 * m.run, brace = (1 - m.run) * (0.05 + m.low * 1.1), back = m.kneel * (side > 0 ? 0.32 : -0.16);
-      const fx = side * (0.14 + brace * 0.5) + m.mx * st, fz = m.mz * st - side * brace * 0.8 - back, hX = side * 0.12; ik(A, B, wX(hX, 0), hipY - 0.02, wZ(hX, 0), wX(fx, fz), 0.42 + up - m.kneel * (side > 0 ? 0.26 : 0) - 0.36 + 0.36 * 0, wZ(fx, fz), L.thigh, L.shin, dX(side * 0.12, 1), 0.1, dZ(side * 0.12, 1)); if (!mage) put(low ? crowd.hose : crowd.thigh, A); put(low ? crowd.boot : crowd.shin, B);
+      const fx = side * (0.14 + brace * 0.5) + m.mx * st, fz = m.mz * st - side * brace * 0.8 - back, hX = side * 0.12; ik(A, B, wX(hX, 0), hipY - 0.02, wZ(hX, 0), wX(fx, fz), 0.42 + up - m.kneel * (side > 0 ? 0.26 : 0) - 0.36 + (m.air ?? 0), wZ(fx, fz), L.thigh, L.shin, dX(side * 0.12, 1), 0.1, dZ(side * 0.12, 1)); if (!mage) put(low ? crowd.hose : crowd.thigh, A); put(low ? crowd.boot : crowd.shin, B);
     }
     // two streamers from the back of the helm, each a short chain that lags behind
     const ax = head[12] + head[4] * 0.42 - head[8] * 0.22, ay = head[13] + head[5] * 0.42 - head[9] * 0.22, az = head[14] + head[6] * 0.42 - head[10] * 0.22;
@@ -218,14 +222,15 @@ export function createKnights(scene, paint, world, stands) {
         if (k.alive) { const vx = k.vx, vz = k.vz, v = Math.hypot(vx, vz), cy = Math.cos(m.yaw), sy = Math.sin(m.yaw); m.run += (Math.min(1, v / KNIGHT.speed) - m.run) * (1 - Math.exp(-dt * 12)); m.phase += (v * dt * 6.2832) / 2.5; if (v > 0.6) { const a = 1 - Math.exp(-dt * 14); m.mx += ((vx * cy - vz * sy) / v - m.mx) * a; m.mz += ((vx * sy + vz * cy) / v - m.mz) * a; } m.x = x; m.z = z; m.yaw = turnTo(m.yaw, k.id === mine && aim !== null && k.state === "none" ? aim : k.yaw, 1 - Math.exp(-dt * 28)); m.dead = 0; m.fade = Math.min(1, m.fade + dt * 6); }
         else { m.run *= Math.exp(-dt * 10); m.dead += dt; if (m.dead > 0.45) m.fade = Math.max(0, m.fade - dt * 3); }
         const visible = mine === null || k.id === mine || sees(k); m.seen += ((visible ? 1 : 0) - m.seen) * (1 - Math.exp(-dt * 14)); m.flash = Math.max(0, m.flash - dt * 7);
-        pose(k, m, dt, part); const a = Math.min(m.fade, m.seen > 0.97 ? 1 : m.seen) * (k.safe > 0 && k.alive ? 0.55 + 0.35 * Math.sin(time * 14) : 1); if (a < 0.03) continue;
+        pose(k, m, dt, part); const a = Math.min(m.fade, m.seen > 0.97 ? 1 : m.seen) * (k.safe > 0 && k.alive && !m.air ? 0.55 + 0.35 * Math.sin(time * 14) : 1); if (a < 0.03) continue;
         m.yaw += m.whirl; draw(k, m, team, a, time); m.yaw -= m.whirl;
+        if (k.alive && (k.firm > 0 || k.cold > 0)) { const s = 1.5 + 0.08 * Math.sin(time * 9), c = k.firm > 0 ? [1, 0.78, 0.3] : [0.45, 0.8, 1]; euler(P, m.x, 0.95, m.z, 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= s; halo.put(P, c[0], c[1], c[2], 0.75 * a); } // standing fast, or slowed
         const W = armOf(k), sw = sweeps[k.using ?? k.weapon]; euler(P, m.x, 1.02, m.z, k.yaw, 0, 0);
         if (W.reach && (k.state === "active" || (k.state === "recover" && k.t > W.recover - 4))) { const p = (k.state === "active" ? W.active - k.t + part : W.active + W.recover - k.t + part) / (W.active + 4); sw.put(P, ...team.rgb, Math.min(0.99, Math.max(0.01, p))); }
         else if (k.state === "windup" && mine !== null && !W.delay && k.team !== world.knights[mine].team && m.seen > 0.5) { P[13] = 0.07; sw.put(P, 0.8, 0.05, 0.03, 1 + Math.min(0.99, (k.wind - k.t + part) / k.wind)); } // an opponent's blow shows its ground before it falls
         if (k.id === mine && k.alive) { euler(P, m.x, 0.05, m.z, m.yaw, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 0.98; mark.put(P, 1, 0.9, 0.55, 0.95); }
       }
-      for (const b of world.zones) if (b.weapon === "storm" && b.t > 0 && (mine === null || spot(b))) { euler(P, b.x, 0.075, b.z, 0, 0, 0); const foe = mine !== null && b.team !== world.knights[mine].team, c = foe ? [0.8, 0.05, 0.03] : TEAMS[b.team].rgb; sweeps.storm.put(P, c[0], c[1], c[2], 1 + Math.min(0.99, 0.2 + (0.8 * (b.wind - b.t + part)) / b.wind)); } // get off it
+      for (const b of world.zones) if (ARTS[b.weapon].delay && b.t > 0 && b.t <= b.wind && (mine === null || spot(b))) { euler(P, b.x, 0.075, b.z, 0, 0, 0); const foe = mine !== null && b.team !== world.knights[mine].team, c = foe ? [0.8, 0.05, 0.03] : TEAMS[b.team].rgb; sweeps[b.weapon].put(P, c[0], c[1], c[2], 1 + Math.min(0.99, 0.2 + (0.8 * (b.wind - b.t + part)) / b.wind)); } // get off it
       world.stands.forEach((s) => { // the prize turns slowly over its stand, and the stand stays dark while it is gone
         const v = shown[s.id] = Math.max(0, Math.min(1, (shown[s.id] ?? 0) + (mine === null || spot(s) ? dt : -dt) * 6)); if (s.back > 0 || v < 0.03) return; const y = 1.0 + Math.sin(time * 1.6 + s.id) * 0.07, a = time * 0.9 + s.id; euler(P, s.x, y, s.z, s.kind === "shield" ? Math.sin(a) * 0.7 + Math.PI : a, 0, s.kind === "shield" ? 0 : 0.22); if (s.kind === "shield") P[13] += 0.35; for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.12; crowd[s.kind].put(P, 0.95, 0.72, 0.3, v < 1 ? v : 1.22 + 0.1 * Math.sin(time * 3 + s.id));
         euler(P, s.x, 1.35, s.z, 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.5; halo.put(P, 1, 0.68, 0.22, v * (0.5 + 0.08 * Math.sin(time * 3 + s.id))); euler(P, s.x + 0.4, 0.03, s.z - 0.35, 0, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.25; shade.put(P, 0.05, 0.07, 0.14, 0.55 * v);

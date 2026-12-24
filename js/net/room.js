@@ -19,7 +19,7 @@ const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 let mark = null;
 export function print() {
   if (mark) return mark; const m = createMatch({ seed: 4, maze: 2, perTeam: 4, humans: [], delve: 200, countdown: 1, ticks: 900 }); for (const k of m.world.knights) k.level = 8; for (let i = 0; i < 600; i++) m.step();
-  let h = 5381; for (const c of JSON.stringify([config.MATCH, config.WEAPONS, config.ARTS, config.KNIGHT, config.LEVEL, config.MOBS, config.CAMP, config.SKILLS])) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return (mark = `${m.world.hash()}-${h.toString(16)}`);
+  let h = 5381; for (const c of JSON.stringify([config.MATCH, config.ROLES, config.WEAPONS, config.ARTS, config.KNIGHT, config.LEVEL, config.MOBS, config.CAMP, config.SKILLS])) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return (mark = `${m.world.hash()}-${h.toString(16)}`);
 }
 
 /** on: { change(), go({ options, seats, mine, names }), data(seat, value), gone(seat | null) }. gone(null): the host */

@@ -6,17 +6,17 @@
  *   host    1 · first tick (uint32) · slack (int8) · frames, each one hand per seat
  *   guest   2 · last tick held (uint32) · first tick (uint32) · its own hands from there
  */
-export const HAND = 6, BOT = 32, PRESSES = 1 | 4 | 8 | 16; // attack, take and the two special attacks
+export const HAND = 6, BOT = 32, PRESSES = 1 | 4 | 8 | 16 | 64 | 128; // attack, take, the special attacks (8, 16, 64), and 128: 8 and 16 are a choice between two instead
 const TAU = Math.PI * 2, whole = (v) => Math.max(-127, Math.min(127, Math.round((Number.isFinite(v) ? v : 0) * 127)));
 
 export function pack(i) {
   const b = new Uint8Array(HAND); if (!i) return (b[2] = b[3] = b[5] = 255), b;
   b[0] = whole(i.mx) & 255; b[1] = whole(i.mz) & 255; let a = 65535; if (Number.isFinite(i.aim)) { let q = (i.aim + Math.PI) / TAU; q -= Math.floor(q); a = Math.min(65534, Math.round(q * 65534)); } b[2] = a >> 8; b[3] = a & 255;
-  b[4] = (i.attack ? 1 : 0) | (i.guard ? 2 : 0) | (i.take ? 4 : 0) | (i.art === 1 ? 8 : 0) | (i.art === 2 ? 16 : 0) | (i.bot ? BOT : 0); b[5] = Number.isFinite(i.far) ? Math.max(0, Math.min(254, Math.round(i.far * 10))) : 255; return b;
+  b[4] = (i.attack ? 1 : 0) | (i.guard ? 2 : 0) | (i.take ? 4 : 0) | (i.pick ? 128 | (i.pick === 2 ? 16 : 8) : [0, 8, 16, 64][i.art] ?? 0) | (i.bot ? BOT : 0); b[5] = Number.isFinite(i.far) ? Math.max(0, Math.min(254, Math.round(i.far * 10))) : 255; return b;
 }
 export function unpack(b, o = 0) {
   const a = (b[o + 2] << 8) | b[o + 3], f = b[o + 4]; if (f & BOT) return { bot: true };
-  return { mx: ((b[o] << 24) >> 24) / 127, mz: ((b[o + 1] << 24) >> 24) / 127, aim: a === 65535 ? null : (a / 65534) * TAU - Math.PI, attack: !!(f & 1), guard: !!(f & 2), take: !!(f & 4), art: f & 8 ? 1 : f & 16 ? 2 : 0, far: b[o + 5] === 255 ? null : b[o + 5] / 10 };
+  return { mx: ((b[o] << 24) >> 24) / 127, mz: ((b[o + 1] << 24) >> 24) / 127, aim: a === 65535 ? null : (a / 65534) * TAU - Math.PI, attack: !!(f & 1), guard: !!(f & 2), take: !!(f & 4), art: f & 128 ? 0 : f & 8 ? 1 : f & 16 ? 2 : f & 64 ? 3 : 0, pick: f & 128 ? (f & 8 ? 1 : 2) : 0, far: b[o + 5] === 255 ? null : b[o + 5] / 10 };
 }
 const u32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0, put32 = (b, o, v) => { b[o] = v >>> 24; b[o + 1] = v >>> 16; b[o + 2] = v >>> 8; b[o + 3] = v; };
 

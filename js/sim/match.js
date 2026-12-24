@@ -15,11 +15,11 @@ export const theMap = (maze = 1) => maps.get(maze) ?? maps.set(maze, build(gener
  * humans: which seats are played by hand (seat % 2 is the side). roles: { seat: role }, or `role` for all of them. Every
  * other seat is a bot. perTeam on each side, MAGES of them mages. A hand of { bot: true } leaves its knight to a bot for now.
  */
-export function createMatch({ seed, maze = 1, perTeam = 4, skill = "normal", humans = [0], role = "knight", roles = {}, mages = MAGES(perTeam), ticks = MATCH.ticks, delve = MATCH.delve, countdown = MATCH.countdown, tape = null }) {
-  const options = { seed, maze, perTeam, skill, humans, role, roles, mages, ticks, delve, countdown }, roster = [], own = new Set(humans.map((id) => id % TEAMS.length)); // the setting is about the opposition: your own side is always Medium
+export function createMatch({ seed, maze = 1, perTeam = 4, skill = "normal", humans = [0], role = "knight", roles = {}, mages = MAGES(perTeam), ticks = MATCH.ticks, delve = MATCH.delve, countdown = MATCH.countdown, level = 1, tape = null }) {
+  const options = { seed, maze, perTeam, skill, humans, role, roles, mages, ticks, delve, countdown, level }, roster = [], own = new Set(humans.map((id) => id % TEAMS.length)); // the setting is about the opposition: your own side is always Medium
   const as = (id) => roles[id] ?? role, taken = (t) => humans.filter((id) => id % TEAMS.length === t && as(id) === "mage").length;
   for (let i = 0; i < perTeam; i++) for (const t of TEAMS) { const id = roster.length, hand = humans.includes(id); roster.push({ team: t.id, role: hand ? as(id) : i >= perTeam - mages + taken(t.id) ? "mage" : "knight", bot: hand ? null : own.has(t.id) ? "normal" : skill }); }
-  const world = createWorld(theMap(maze), { seed, roster, ticks, delve, countdown }), think = createBots(world, seed), log = [];
+  const world = createWorld(theMap(maze), { seed, roster, ticks, delve, countdown, level }), think = createBots(world, seed), log = [];
   return {
     world, options, log,
     step(hands = {}) {

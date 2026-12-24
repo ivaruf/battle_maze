@@ -9,7 +9,8 @@ you take the shortcut or go back for the shield?*
 | --- | --- |
 | 1. Conventions, 2. one duel, 3. one complete match | built |
 | A larger maze full of raiders, levels, then the face-off (Ivar, 2026-12-23) | built, v0.4.0 |
-| Special attacks at two levels, and playing together (Ivar, 2026-12-24) | built: this checkpoint (v0.5.0) |
+| Special attacks at two levels, and playing together (Ivar, 2026-12-24) | built, v0.5.0 |
+| A choice of two at level 3 and 7, a great attack at 10 (Ivar, after Pokémon Unite) | built: this checkpoint (v0.6.0) |
 | Roles (Ivar, 2026-12-23: tank, damage, healer) | the mage and the arena's cover are built; next the guardian, then the healer |
 | 4. Gold Rush, Hardcore Labyrinth, free-for-all, 3 to 8 teams, PvE | not started. Generated mazes: built, `maze.js` |
 | 5. Swarm baseline and trace format | only `battleMaze.trace()`; the format is to be settled with Astra |
@@ -74,17 +75,22 @@ Measured on a made-up network, hands moved by a script, no person: 10 to 30 ms e
 3 % lost, 264 ms; 60 to 220 ms and 15 % lost, 417 ms and 4.9 KB/s to each guest. Your own knight was moved at most 6 cm at p99. Two
 real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerprint ever differed. Never tried: two phones, two networks, the relay.
 
-## Special attacks (v0.5.0)
+## Special attacks (v0.6.0)
 
-- **Two each, at level 3 and 7**, so the first comes early in the maze and the second before the gates. The cap stays 10. No choice between
-  abilities yet: that is worth having when these four are known to be good.
+- **A choice of two at level 3 and 7, one great attack at 10** (`ROLES.arts`). Each pair is two ways to play, not a better and a worse: go
+  in or hold out, everyone round you or a line ahead; get away or slow them, one big circle or a fan up close.
+- **The choice is made in the match, on two cards that wait.** Nothing stops and nothing is chosen for you. It is a press like any other
+  (`pick`), so it goes through the network and the replay. Bots toss a coin.
+- **The great ones last a minute between.** The leaper cannot be touched in the air, but the ground shows where they land 0.7 s before.
+  The firestorm is ten falls in 3 s: the first where you point, the rest around it.
 - **The time starts when the blow is let go**, so one called off with guard, or knocked out of your hands, is not lost.
 - **Firefall is the mage's answer to a group.** The mark lies on the ground 0.8 s before it burns, enough to run out of
   from the middle. A wall between you and the middle of it shelters you, and so does a raised guard. With a mouse it lands where you point, on a
   touch screen on whoever you face, a little ahead if they run.
 - **Bots use them, and run from a mark.** On Easy they seldom do.
 
-4 v 4 on Medium with bots: 49 defeats a match, 68 % in the arena. The stand-in, 2 v 2: knight Easy 24-4, Medium 24-13, Hard 8-30; mage 11-4,
+4 v 4 on Medium with bots: 47 defeats a match, 75 % in the arena, sides 8-6 over 14 matches. Over 42 matches a special attack made the last blow in about four of ten
+defeats; quake and whirl most, firestorm (17) least of the great ones, against 85 by the leap. No person has judged that balance. The stand-in, 2 v 2: knight Easy 24-4, Medium 24-13, Hard 8-30; mage 11-4,
 12-15, 9-24. Small samples.
 
 ## Decisions worth knowing

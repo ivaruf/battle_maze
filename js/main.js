@@ -9,7 +9,7 @@
  * WITH OTHERS (`net`) a session (js/net/session.js) steps the match instead: `sure` is what the host has settled and is
  * told as it is alone, `guess` is this device's own blows, shown at once. Nothing stops such a match: not a menu, not a hidden tab.
  */
-import { DT, HZ, TEAMS, KNIGHT, WEAPONS, ARMS, ROLES, LEVEL, MATCH } from "./config.js";
+import { DT, HZ, TEAMS, KNIGHT, WEAPONS, ARMS, ARTS, ROLES, LEVEL, MATCH } from "./config.js";
 import { t, getLang, setLang, paintStatic } from "./i18n.js";
 import { createMatch, theMap } from "./sim/match.js";
 import { inSight, seesPoint } from "./sim/sight.js";
@@ -28,7 +28,7 @@ if (!window.BABYLON) { $("crash").textContent = t("crash"); show("crash", true);
 
 const number = (k, d) => { const v = parseInt(new URLSearchParams(location.search).get(k), 10); return Number.isFinite(v) ? v : d; };
 let maze = number("maze", 1 + Math.floor(Math.random() * 9999)), map = theMap(maze), chart = createChart($("chart"), map); const level = savedLevel(), scene = createScene($("view"), map, level), over = createOverlay($("over")), audio = createAudio();
-const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2")] });
+const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2"), $("art3")], picks: [$("pick1"), $("pick2")] });
 const governor = createGovernor(level, (l) => scene.quality(l)), asked = number("seed", null);
 const load = (k, d, ok) => { try { const v = localStorage.getItem(`battle_maze.${k}.v1`); return ok(v) ? v : d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(`battle_maze.${k}.v1`, v); } catch { /* not remembered */ } };
 const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), role: load("role", "knight", (v) => ["knight", "mage"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)) };
@@ -56,15 +56,19 @@ const live = () => mode === "play" && !paused;
 
 /* ---------- what happened ---------- */
 function say(text, kind = "") { const e = $("toast"); e.textContent = text; e.className = `on ${kind}`; toastAt = 1.7; }
+// what is heard as a blow is drawn back, and as it comes down
+const DRAWN = { charge: "charge", whirl: "whirl", quake: "swing-mace", leap: "charge", ember: "swing-staff", javelin: "swing-staff", cudgel: "swing-mace", maul: "swing-axe", frost: "swing-staff", storm: "swing-staff", fan: "swing-staff", meteor: "swing-staff" };
+const FALLS = { storm: ["storm", 1, 1], meteor: ["storm", 0.7, 1.2], quake: ["quake", 0.8, 1], leap: ["leap", 1, 1], frost: ["frost", 0.9, 1] };
 function handle(e) {
   if (mode === "play") record.push(e);
   if (e.type !== "end" && e.type !== "start" && e.type !== "gates") scene.event(e, mine, mine === null || ((e.who === mine || e.whom === mine) && e.type !== "burst") || (e.x !== undefined && seesPoint(map, me(), e.x, e.z)));
   const at = e.x === undefined ? null : { x: e.x, z: e.z }, my = mine !== null && (e.who === mine || e.whom === mine || !!e.by?.includes(mine)), quiet = mode === "title" ? 0 : 1; if (!quiet) return;
   const hush = { at: my ? null : at, gain: my ? 1 : 0.8 };
-  if (e.type === "blink") audio.play("blink", hush);
-  if (e.type === "swing") audio.play(ROLES.knight.arts.includes(e.weapon) ? e.weapon : e.weapon === "storm" || e.weapon === "ember" || e.weapon === "javelin" ? "swing-staff" : e.weapon === "cudgel" ? "swing-mace" : e.weapon === "maul" ? "swing-axe" : `swing-${e.weapon}`, { ...hush, gain: my ? 0.9 : 0.5 });
+  if (e.type === "blink" || e.type === "brace") audio.play(e.type, hush);
+  if (e.type === "pick" && e.who === mine) { audio.play("take"); say(t(e.art), "good"); }
+  if (e.type === "swing") audio.play(DRAWN[e.weapon] ?? `swing-${e.weapon}`, { ...hush, gain: my ? 0.9 : 0.5 });
   if (e.type === "cast" && !ARMS[e.weapon].thrown) audio.play("cast", hush);
-  if (e.type === "burst" && !ARMS[e.weapon].thrown && e.weapon !== "blink") audio.play(e.weapon === "storm" ? "storm" : ARMS[e.weapon].blast ? "fire" : "bolt", { at, gain: e.weapon === "storm" ? 1 : 0.8 });
+  if (e.type === "burst" && !ARMS[e.weapon].thrown && e.weapon !== "blink") { const [cue, gain, rate] = FALLS[e.weapon] ?? [ARMS[e.weapon].blast ? "fire" : "bolt", 0.8, 1]; audio.play(cue, { at, gain, rate }); }
   if (e.type === "hit") audio.play(ARMS[e.weapon].speed && !ARMS[e.weapon].thrown ? "bolt" : ["sword", "cudgel", "javelin"].includes(e.weapon) ? "hit" : "hit-heavy", hush);
   if (e.type === "block") audio.play("block", hush);
   if (e.type === "parry") { audio.play("parry", hush); if (e.whom === mine) say(t(e.back ? "returned" : "parried"), "good"); }
@@ -74,7 +78,7 @@ function handle(e) {
   if (e.type === "take") { audio.play("take", hush); if (e.who === mine) { say(t("got", e.kind), "good"); paintGear(); } }
   const worth = e.gain?.find(([id]) => id === mine)?.[1]; if (worth && me().level < LEVEL.top && Math.hypot(e.x - me().x, e.z - me().z) < 18) over.gain(e.x, e.z, `+${worth}`);
   if (e.type === "slain") { audio.play("defeat", { at, gain: my ? 0.75 : 0.5, rate: 1.12 }); if (e.kind === "captain" && e.by.includes(mine)) { say(t("felled", t("a.captain")), "good"); audio.play("point"); } }
-  if (e.type === "level" && e.who === mine) { audio.play("level"); const n = LEVEL.arts.indexOf(e.level); say(n < 0 ? t("level", e.level) : t("art.new", e.level, t(ROLES[me().role].arts[n])), "good"); }
+  if (e.type === "level" && e.who === mine) { audio.play("level"); const n = LEVEL.arts.indexOf(e.level); const a = n < 0 ? null : ROLES[me().role].arts[n]; say(!a ? t("level", e.level) : a.length > 1 ? t("art.pick", e.level) : t("art.new", e.level, t(a[0])), "good"); }
   if (e.type === "gates") { audio.play("gates"); $("stage").textContent = t("stage.fight"); $("call-top").textContent = t("goal.fight"); $("call-big").textContent = t("gates"); $("call-tip").textContent = ""; $("call").className = "go words"; show("call", true); setTimeout(() => { if (match.world.phase === "fight") show("call", false); }, 2600); }
   if (e.type === "spawn" && e.who === mine) { audio.play("spawn"); paintGear(); }
   if (e.type === "defeat") {
@@ -90,7 +94,7 @@ const sees = (k) => mine === null || k.id === mine || seenBy.has(k.id), spot = (
 // itself; with others only the drawing holds its breath, because the match is everybody's.
 const WEIGHT = { hit: 0.055, block: 0.04, parry: 0.13, break: 0.1, defeat: 0.12 }; let stop = 0;
 
-const EARLY = new Set(["swing", "cast", "blink", "mark"]); // of your own: shown when you do it, not when the host has said so
+const EARLY = new Set(["swing", "cast", "blink", "mark", "brace"]); // of your own: shown when you do it, not when the host has said so
 /** the host is gone: everything is here already, so go on with it */
 function alone() { if (!net || net.session.host) return; net.session = net.session.alone(); match = net.session.match; scene.show(match.world); over.names = {}; say(t("host.gone"), "bad"); toastAt = 3; }
 const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); let beat = 0;
@@ -98,9 +102,9 @@ function tick() {
   const w = match.world, m = me(); let hand = null;
   if (m) {
     shot = w.bolts.find((b) => { const x = m.x - b.x, z = m.z - b.z; return b.team !== m.team && x * b.dx + z * b.dz > 0 && Math.abs(x * b.dz - z * b.dx) < 1; }) ?? null;
-    if (++beat % 3 === 0) { inSight(w, m, seenBy, w.live); chart.learn(w, m); foe = null; const W = WEAPONS[m.weapon]; let bd = W.speed ? 15 : 5; const px = W.speed && !input.fingers ? input.pointer(scene, m) : null; for (const k of w.live) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const l = Math.hypot(k.x - m.x, k.z - m.z), d = px === null ? l - (k.state === "windup" ? 1.5 : 0) : l > 15 ? 99 : turned(Math.atan2(k.x - m.x, k.z - m.z), px) * 20; if (d < bd) (bd = d), (foe = k); }
+    if (++beat % 3 === 0) { inSight(w, m, seenBy, w.live); chart.learn(w, m); foe = null; const W = WEAPONS[m.weapon]; let bd = W.speed ? 15 : ARTS[m.using]?.delay ? 10 : 5; const px = W.speed && !input.fingers ? input.pointer(scene, m) : null; for (const k of w.live) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const l = Math.hypot(k.x - m.x, k.z - m.z), d = px === null ? l - (k.state === "windup" ? 1.5 : 0) : l > 15 ? 99 : turned(Math.atan2(k.x - m.x, k.z - m.z), px) * 20; if (d < bd) (bd = d), (foe = k); }
       if (foe && W.speed) { const s = Math.hypot(foe.x - m.x, foe.z - m.z) / W.speed + (m.state === "windup" ? m.t : W.windup) * DT * 0.7; foe = { x: foe.x + foe.vx * s, z: foe.z + foe.vz * s, far: true }; } } // a bolt is helped to where they will be
-    hand = input.intent(input.aim(scene, m, foe, shot), m.role === "mage" ? input.far(scene, m) : null); audio.listen(m.x, m.z, map.clear);
+    hand = input.intent(input.aim(scene, m, foe, shot), input.far(scene, m)); audio.listen(m.x, m.z, map.clear);
     if (w.phase === "countdown" && w.countdown % HZ === 0) { audio.play("tick"); }
     if (w.phase === "fight" && w.shut && w.delve <= 10 * HZ && w.delve % HZ === 0) { audio.play("tick", { gain: 1.1 }); if (w.delve === 10 * HZ) say(t("soon"), "good"); }
     if (w.phase === "fight" && w.left <= 10 * HZ && w.left % HZ === 0) { audio.play("tick", { gain: 1.1 }); if (w.left === 10 * HZ) say(t("last"), "good"); }
@@ -117,19 +121,25 @@ function tick() {
 const GLYPH = { sword: "M19 3 8.500 13.500M5.500 11.500l7 7M8.500 15.500 4 20", axe: "M6 21 15 6M12 4c4-2 8 1 8 6-3-1-6-1-9 0", mace: "M5 20 13 11M13 11a4.500 4.500 0 1 0 4-6.500 4.500 4.500 0 0 0-4 6.500M20 3l1-1M21 9h2M14 2l-1-1", shield: "M12 3 5 5.500v6c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500v-6Z", staff: "M5 21 14.500 9.500M17.500 2.500l1.300 3.200 3.200 1.300-3.200 1.300-1.300 3.200-1.300-3.200L13 7l3.200-1.300Z", ember: "M5 21 12.500 12M16 2c.5 3 4.500 4 4.500 8a4.500 4.500 0 0 1-9 0c0-2 1.500-3 2-4.500 1 .5 1.500 1 1.500 2 1-1.500 1.500-3 1-5.500Z" }, SWORDS = $("attack").querySelector("path").getAttribute("d");
 const tip = () => t(`tip.${input.fingers ? "touch" : "keys"}${me()?.role === "mage" ? ".mage" : ""}`);
 function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[k]}"/></svg>${t(k)}</span>`; const mage = m.role === "mage", b = $("attack"); b.querySelector("path").setAttribute("d", mage ? GLYPH.staff : SWORDS); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
-const ART = { charge: "M3 12h9M5 7.500h5M5 16.500h5M12 5l8 7-8 7 2.500-7Z", whirl: "M12 7.500a4.500 4.500 0 1 1-4.500 4.500M12 3a9 9 0 1 1-9 9M3 12l-1.500-3M3 12l3-1.500", blink: "M13 2 6 13h5l-1 9 8-12h-5.500Z", storm: "M14 3c.5 3 4 4 4 7.500a5 5 0 0 1-10 0c0-1.800 1.200-2.800 1.800-4.300 1 .5 1.400 1.200 1.500 2 1.300-1.500 2.300-2.700 2.700-5.200ZM4 20c4 2 12 2 16 0" }, arts = [$("art1"), $("art2")].map((b) => ({ b, num: b.querySelector("b"), was: "" }));
-/** the two special attacks: from which level, how long until the next, or ready */
+const ART = { charge: "M3 12h9M5 7.500h5M5 16.500h5M12 5l8 7-8 7 2.500-7Z", whirl: "M12 7.500a4.500 4.500 0 1 1-4.500 4.500M12 3a9 9 0 1 1-9 9M3 12l-1.500-3M3 12l3-1.500", blink: "M13 2 6 13h5l-1 9 8-12h-5.500Z", brace: "M12 3 5 5.500v6c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500v-6ZM12 8v7M8.500 11.500h7", quake: "M3 19h18M12 3v7M8.500 7 12 10.500 15.500 7M4 19l2.500-5 3 5 2.500-6 2.500 6 3-5 2.500 5", leap: "M4 14C5 5 14 3 17 11M17 11l-4-1.500M17 11l2.500-3.500M9 17l-3 3.500M16 17v4M20 16l2 3.500M12 17.500 11 21", frost: "M12 2v20M3.500 7l17 10M20.500 7l-17 10M9.500 3.500 12 6l2.500-2.500M9.500 20.500 12 18l2.500 2.500", fan: "M12 21V4M12 21 5 6M12 21l7-15M12 21 2.500 12M12 21l9.500-9M10 5.500 12 3l2 2.500", meteor: "M20 3l-6 6M21 9l-4 4M14 2.500l-4 4M11.500 11a4.500 4.500 0 1 1-6.500 6.200 4.500 4.500 0 0 1 6.500-6.200ZM15 21h6M18 17v1", none: "M12 4l2.300 5.200 5.700.6-4.300 3.800 1.200 5.600L12 16.300l-4.900 2.900 1.200-5.600L4 9.800l5.700-.6Z", storm: "M14 3c.5 3 4 4 4 7.500a5 5 0 0 1-10 0c0-1.800 1.200-2.800 1.800-4.300 1 .5 1.400 1.200 1.500 2 1.300-1.500 2.300-2.700 2.700-5.200ZM4 20c4 2 12 2 16 0" }, arts = [$("art1"), $("art2"), $("art3")].map((b) => ({ b, num: b.querySelector("b"), was: "" }));
+/** the special attacks: from which level, not chosen yet, how long until the next, or ready */
 function paintArts(m) {
   arts.forEach((a, n) => {
-    const name = ROLES[m.role].arts[n], W = ARMS[name], open = m.level >= LEVEL.arts[n], left = m.cool[n], now = !open ? "locked" : left > 0 ? "waiting" : "ready", key = `${name} ${now} ${getLang()}`; a.b.style.setProperty("--k", left / W.cool);
+    const two = ROLES[m.role].arts[n], name = m.arts[n] ?? (two.length > 1 ? "none" : two[0]), W = ARTS[name], open = !!m.arts[n], left = m.cool[n], now = !open ? "locked" : left > 0 ? "waiting" : "ready", key = `${name} ${now} ${getLang()}`; a.b.style.setProperty("--k", W ? left / W.cool : 0);
     const text = !open ? t("art.lock", LEVEL.arts[n]) : left > 0 ? String(Math.ceil(left / HZ)) : ""; if (a.num.textContent !== text) a.num.textContent = text; if (a.was === key) return;
     const held = a.b.classList.contains("held"), fresh = now === "ready" && a.was.startsWith(name); a.was = key; a.b.className = `${now}${fresh ? " fresh" : ""}${held ? " held" : ""}`; a.b.querySelector("path").setAttribute("d", ART[name]); a.b.title = open ? t(name) : t("art.at", t(name), LEVEL.arts[n]); a.b.setAttribute("aria-label", a.b.title);
   });
 }
+/** two cards while there is a choice to make. The match goes on, and the cards wait */
+const picks = [$("pick1"), $("pick2")]; let picking = "";
+function paintPicks(m) {
+  const n = match.world.open(m), two = n < 0 ? [] : ROLES[m.role].arts[n], key = two.length > 1 ? `${two} ${getLang()}` : ""; if (key === picking) return; picking = key; show("picks", !!key); if (!key) return;
+  $("picks").setAttribute("aria-label", t("art.pick", LEVEL.arts[n])); picks.forEach((b, i) => { b.querySelector("path").setAttribute("d", ART[two[i]]); b.querySelector("b").textContent = t(two[i]); b.querySelector("small").textContent = t(`${two[i]}.how`); });
+}
 let shownTime = -1, offered = null, charted = 0; const hp = document.querySelector("#me .hp"), gd = document.querySelector("#me .gd"), xp = document.querySelector("#me .xp");
 function paintHud(dt) {
   if (toastAt > 0 && (toastAt -= dt) <= 0) $("toast").className = "";
-  const w = match.world, m = me(); if (!m) return; paintArts(m);
+  const w = match.world, m = me(); if (!m) return; paintArts(m); paintPicks(m);
   const left = Math.ceil((w.shut ? w.delve : w.left) / HZ); if (left !== shownTime) { shownTime = left; $("clock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; $("clock").classList.toggle("last", left <= 10); }
   hp.firstElementChild.style.scale = `${Math.max(0, m.hp) / m.max} 1`; gd.firstElementChild.style.scale = `${m.guard / KNIGHT.guard} 1`; hp.classList.toggle("low", m.hp < m.max * 0.35); $("lv").textContent = m.level; xp.firstElementChild.style.scale = `${m.level >= LEVEL.top ? 1 : m.xp / LEVEL.need(m.level)} 1`; if ((charted -= dt) <= 0) (charted = 0.2), chart.draw(w, m, seenBy);
   if (w.phase === "countdown") $("call-big").textContent = Math.ceil(w.countdown / HZ);
@@ -139,13 +149,13 @@ function paintHud(dt) {
 }
 
 /* ---------- screens ---------- */
-function title() { mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "arts", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
+function title() { mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "arts", "picks", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
 function start(go = null) {
-  mode = "play"; paused = false; begin(true, go); for (const id of ["menu", "end", "panel", "scrim", "take"]) show(id, false); $("s0").textContent = $("s1").textContent = "0"; shownTime = -1; offered = null; show("hud", true); show("arts", true); input.enable(true); audio.bed("battle"); paintGear(); $("stage").textContent = t("stage.delve");
+  mode = "play"; paused = false; begin(true, go); for (const id of ["menu", "end", "panel", "scrim", "take"]) show(id, false); $("s0").textContent = $("s1").textContent = "0"; shownTime = -1; offered = null; show("hud", true); show("arts", true); picking = ""; show("picks", false); input.enable(true); audio.bed("battle"); paintGear(); $("stage").textContent = t("stage.delve");
   $("call").className = ""; $("call-top").textContent = t("goal", MATCH.delve / HZ / 60); $("call-tip").innerHTML = tip(); show("call", true); document.activeElement?.blur();
 }
 function finish() {
-  mode = "end"; const w = match.world, m = me(); show("call", false); show("hud", false); show("arts", false); net?.session.host && together.net.over(); $("end-title").textContent = verdict(); $("end-kicker").textContent = t("of", w.knights.length / 2);
+  mode = "end"; const w = match.world, m = me(); show("call", false); show("hud", false); show("arts", false); show("picks", false); net?.session.host && together.net.over(); $("end-title").textContent = verdict(); $("end-kicker").textContent = t("of", w.knights.length / 2);
   $("end-score").innerHTML = `<b class="cyan">${w.score[0]}</b><i>–</i><b class="coral">${w.score[1]}</b>`; $("end-score").setAttribute("aria-label", `${t(TEAMS[0].key)} ${w.score[0]}, ${t(TEAMS[1].key)} ${w.score[1]}`);
   $("end-table").tHead.innerHTML = `<tr><th>${t("col.name")}</th><th>${t("col.level")}</th><th>${t("col.slain")}</th><th>${t("col.felled")}</th><th>${t("col.falls")}</th></tr>`; const best = [...w.knights].sort((a, b) => b.kills - a.kills || a.falls - b.falls || a.id - b.id), rows = best.slice(0, 5); if (!rows.includes(m)) rows[4] = m;
   $("end-table").tBodies[0].innerHTML = rows.map((k) => `<tr class="${TEAMS[k.team].shape}${k === m ? " me" : ""}"><td>${who(k.id)}</td><td>${k.level}</td><td>${k.slain}</td><td>${k.kills}</td><td>${k.falls}</td></tr>`).join(""); show("end", true); $("again").focus({ preventScroll: true });

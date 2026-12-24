@@ -14,8 +14,8 @@ export const WALL_H = 2.1;
  * needed: each must have a fair chance alone.
  */
 export const ROLES = {
-  knight: { hp: 100, speed: 1, weapon: "sword", finds: ["sword", "axe", "mace", "shield"], arts: ["charge", "whirl"] },
-  mage: { hp: 70, speed: 0.92, weapon: "staff", finds: ["ember"], arts: ["blink", "storm"] },
+  knight: { hp: 100, speed: 1, weapon: "sword", finds: ["sword", "axe", "mace", "shield"], arts: [["charge", "brace"], ["whirl", "quake"], ["leap"]] },
+  mage: { hp: 70, speed: 0.92, weapon: "staff", finds: ["ember"], arts: [["blink", "frost"], ["storm", "fan"], ["meteor"]] },
 };
 export const MAGES = (perTeam) => (perTeam >= 6 ? 2 : perTeam >= 2 ? 1 : 0); // on each side, the player among them
 
@@ -59,26 +59,36 @@ export const WEAPONS = {
   ember: { damage: 30, guard: 34, speed: 12, range: 17, size: 0.4, windup: 16, active: 2, recover: 16, push: 18, turn: 0.5, blast: { r: 2.4, damage: 13 } },
 };
 /*
- * The special attacks: one opens at each level in LEVEL.arts, and each has a clock of its own, `cool` ticks from the
+ * The special attacks: at each level in LEVEL.arts a knight chooses one of two (ROLES.arts), and at the top there is only
+ * the great one. Each has a clock of its own, `cool` ticks from the
  * moment it is let go. Called off before that, it costs nothing. While one is under way it stands in for the weapon in
  * hand, so it is read, guarded and answered like any other blow.
  *
  * dash: metres per second straight ahead while it is active. step: gone at once, that many metres the way you are going,
  * leaving a shove behind. delay: it falls on a marked piece of ground, `r` round, that many ticks later, on whoever
- * has not left it. A guard held up takes it wherever it comes from.
+ * has not left it. A guard held up takes it wherever it comes from. r without delay: at once, round your own feet.
+ * firm: ticks of standing fast, `soak` of every blow gone and no blow stops you. cold: ticks of slow feet for whoever it
+ * hits. line: metres ahead at which it breaks out of the ground, one after the other, `gap` ticks apart. fan: so many
+ * bolts across `arc`. leap: you go there yourself, over everybody's heads. rain: so many falls within `wide` metres.
  */
 export const ARTS = {
   charge: { cool: 8 * HZ, damage: 24, guard: 45, reach: 1.35, arc: 2, windup: 6, active: 9, recover: 9, push: 15, dash: 17, turn: 0.12 },
   whirl: { cool: 20 * HZ, damage: 42, guard: 58, reach: 2.9, arc: 6.2832, windup: 13, active: 6, recover: 15, push: 14, turn: 0.2 },
   blink: { cool: 9 * HZ, damage: 14, guard: 15, r: 2.4, step: 5.5, push: 16 },
   storm: { cool: 22 * HZ, damage: 56, guard: 58, range: 13, r: 3.4, delay: 24, windup: 12, active: 2, recover: 12, push: 13, turn: 0.5 },
+  brace: { cool: 14 * HZ, firm: 3 * HZ, soak: 0.6 },
+  frost: { cool: 13 * HZ, damage: 14, guard: 20, r: 3.6, cold: 2.5 * HZ, windup: 6, active: 2, recover: 8, push: 4, turn: 0.5 },
+  quake: { cool: 18 * HZ, damage: 40, guard: 50, r: 1.75, line: [2.3, 6.2, 10.1], delay: 12, gap: 5, windup: 13, active: 3, recover: 14, push: 6, turn: 0.25 },
+  fan: { cool: 15 * HZ, damage: 21, guard: 22, speed: 14, range: 12, size: 0.3, fan: 5, arc: 0.9, windup: 12, active: 2, recover: 13, push: 9, turn: 0.5 },
+  leap: { cool: 60 * HZ, damage: 80, guard: 100, range: 9, r: 4.2, delay: 22, windup: 9, active: 22, recover: 14, push: 17, turn: 0.3, leap: 3.4 },
+  meteor: { cool: 60 * HZ, damage: 40, guard: 40, range: 13, r: 2.3, delay: 24, gap: 8, rain: 10, wide: 5.6, windup: 18, active: 3, recover: 14, push: 9, turn: 0.4 },
 };
 export const ARMS = { ...WEAPONS, ...ARTS };
 /** what is behind the blow this unit is making, or would make */
 export const armOf = (k) => ARMS[k.using ?? k.weapon];
 export const BARE_GUARD = 1.3;
 export const GUARD_ARC = { bare: 2.2, shield: 2.9 };
-export const SLOW = { guard: 0.5, windup: 0.55, active: 0.5, recover: 0.7, stagger: 0.25, flinch: 0.4 };
+export const SLOW = { guard: 0.5, windup: 0.55, active: 0.5, recover: 0.7, stagger: 0.25, flinch: 0.4, cold: 0.45 };
 export const STAND = { reach: 1.7, back: 12 * HZ };
 
 export const SIGHT = 27; // m; how far anyone sees along an open line (js/sim/sight.js)
@@ -92,7 +102,7 @@ export const MATCH = { delve: 180 * HZ, ticks: 330 * HZ, countdown: 3 * HZ };
  * which is worth more in all than fighting apart; the rest of the side gets `far`, so nobody is left behind for good. A felled knight is worth
  * most to whoever is below them: a way back, not a way to run off with the match.
  */
-export const LEVEL = { top: 10, arts: [3, 7], might: 0.07, hp: 0.07, heal: 0.4, near: 16, share: 0.7, far: 0.2, need: (level) => 40 + 24 * (level - 1), knight: (theirs, yours) => 15 + 20 * Math.max(0, theirs - yours) };
+export const LEVEL = { top: 10, arts: [3, 7, 10], might: 0.07, hp: 0.07, heal: 0.4, near: 16, share: 0.7, far: 0.2, need: (level) => 40 + 24 * (level - 1), knight: (theirs, yours) => 15 + 20 * Math.max(0, theirs - yours) };
 
 // The raiders. A camp's tier multiplies health, blow and worth.
 export const MOBS = {

@@ -10,7 +10,7 @@
  * and then go to the middle, because that is where the others are.
  */
 import { sin, cos, atan2, hypot } from "./trig.js";
-import { SKILLS, WEAPONS, ROLES, LEVEL, ARTS, armOf, KNIGHT, HZ } from "../config.js";
+import { SKILLS, WEAPONS, ARTS, armOf, KNIGHT, HZ } from "../config.js";
 import { createRng } from "./rng.js";
 import { wrap } from "./world.js";
 
@@ -39,20 +39,31 @@ export function createBots(world, seed) {
     return best;
   }
 
-  const has = (k, n) => k.level >= LEVEL.arts[n] && k.cool[n] === 0;
   /** is this the moment for a special attack? Never on one lone raider: they are worth waiting with */
   function special(k, m, o, d, S) {
-    const near = (r, x, z) => { let n = 0; for (const q of world.live) if (q.alive && q.team !== k.team && hypot(q.x - x, q.z - z) < r) n += q.kind && !q.size ? 0.5 : 1; return n; }, [one, two] = ROLES[k.role].arts;
-    if (!m.dare || k.state !== "none") return 0;
-    if (two === "whirl" && has(k, 1) && d < 2.6 && near(ARTS.whirl.reach, k.x, k.z) >= (o.kind ? 1.5 : 1)) return 2;
-    if (two === "storm" && has(k, 1) && d < 11 && d > 3 && near(ARTS.storm.r, o.x, o.z) >= (o.kind ? 1.5 : 1)) return 2;
-    if (one === "charge" && has(k, 0) && d > 3 && d < 5.5 && (!o.kind || o.size) && map.walk(k.x, k.z, o.x, o.z)) return 1;
-    return one === "blink" && has(k, 0) && d < 2.6 && !(o.kind && !o.size) ? 1 : 0;
+    if (!m.dare) return 0;
+    const near = (r, x, z) => { let n = 0; for (const q of world.live) if (q.alive && q.team !== k.team && hypot(q.x - x, q.z - z) < r) n += q.kind && !q.size ? 0.5 : 1; return n; };
+    const few = o.kind ? 1.5 : 1, many = world.knights.length > 4 ? 2 : 1, strong = !o.kind || o.size;
+    const now = {
+      charge: () => d > 3 && d < 5.5 && strong && map.walk(k.x, k.z, o.x, o.z),
+      brace: () => d < 3 && strong && (k.hp < k.max * 0.7 || o.state === "windup"),
+      whirl: () => d < 2.6 && near(ARTS.whirl.reach, k.x, k.z) >= few,
+      quake: () => d > 1.4 && d < 8 && near(3, o.x, o.z) >= few,
+      leap: () => d > 2.5 && d < 8.5 && !o.kind && near(3.6, o.x, o.z) >= many,
+      blink: () => d < 2.6 && strong,
+      frost: () => d < 3.2 && near(ARTS.frost.r, k.x, k.z) >= few,
+      storm: () => d < 11 && d > 3 && near(ARTS.storm.r, o.x, o.z) >= few,
+      fan: () => d < 7 && near(3, o.x, o.z) >= few,
+      meteor: () => d < 11 && d > 3 && !o.kind && near(5, o.x, o.z) >= many,
+    };
+    for (const n of [2, 1, 0]) { const a = k.arts[n]; if (a && k.cool[n] === 0 && (k.state === "none" || a === "brace") && now[a]()) return n + 1; }
+    return 0;
   }
 
   function think(k) {
-    const m = minds[k.id], S = SKILLS[k.bot], out = { mx: 0, mz: 0, aim: k.yaw, attack: false, guard: false, take: false, art: 0, far: null };
+    const m = minds[k.id], S = SKILLS[k.bot], out = { mx: 0, mz: 0, aim: k.yaw, attack: false, guard: false, take: false, art: 0, pick: 0, far: null };
     if (!k.alive) return out;
+    if (world.open(k) >= 0) out.pick = m.rng() < 0.5 ? 1 : 2;
     if (m.life !== k.falls) plan(k, m, S);
     if (--m.look <= 0) { // who is in front of me? Looked up five times a second, each bot on its own beat
       m.look = 6; let best = null, bs = 1e9;
@@ -90,7 +101,7 @@ export function createBots(world, seed) {
         if (!waits && k.state === "none" && aimed && d < reach * 0.92 && (m.wait <= 0 || open)) { out.attack = true; m.wait = m.rng.int(...S.pause) + (o.up && k.weapon !== "mace" ? 6 : 0); }
       }
       if (Math.abs(wrap(atan2(dx, dz) - k.yaw)) < 0.3 || W.speed) out.art = special(k, m, o, d, S);
-      if (out.art === 1 && W.speed) (mx = -ux + -uz * m.side * 0.6), (mz = -uz + ux * m.side * 0.6); // a mage steps out from under a sword
+      if (out.art && k.arts[out.art - 1] === "blink") (mx = -ux + -uz * m.side * 0.6), (mz = -uz + ux * m.side * 0.6); // a mage steps out from under a sword
       if (d > (W.speed ? 9 : 2.2) && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = map.road(k.x, k.z, o.x, o.z);
     } else {
       m.saw = 0;
@@ -113,7 +124,7 @@ export function createBots(world, seed) {
       else if (m.duck) { const s = (k.x - shot.x) * shot.dz - (k.z - shot.z) * shot.dx < 0 ? -1 : 1; (mx = shot.dz * s), (mz = -shot.dx * s); }
     }
     // ground that something is about to fall on: get off it, if it was noticed in time
-    const hot = world.zones.find((b) => b.team !== k.team && b.t > 1 && hypot(b.x - k.x, b.z - k.z) < ARTS[b.weapon].r + 0.7);
+    const hot = world.zones.find((b) => b.team !== k.team && b.t > 1 && b.t <= b.wind && hypot(b.x - k.x, b.z - k.z) < ARTS[b.weapon].r + 0.7);
     if (!hot) m.fled = 0; else if ((m.fled += 1) === 1) m.flee = m.rng() < 0.3 + S.block; else if (m.flee && m.fled > S.react) { const x = k.x - hot.x, z = k.z - hot.z, d = hypot(x, z) || 1, r = map.ray(k.x, k.z, x / d, z / d, 2) < 1.2 ? 1 : 0; (mx = x / d - (z / d) * r * 1.5), (mz = z / d + (x / d) * r * 1.5); out.attack = false; }
     const l = hypot(mx, mz) || 1; out.mx = mx / Math.max(1, l); out.mz = mz / Math.max(1, l); if (!o?.alive && l < 1) (out.mx = mx / l), (out.mz = mz / l);
     return out;

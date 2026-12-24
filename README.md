@@ -10,13 +10,17 @@ Play as a knight or a mage. Two teams of 1, 2, 4 or 6: you, whoever joins you, a
 | Aim | pointer | drag the attack button |
 | Strike or cast | left button, Space or J | tap the attack button |
 | Guard | right button, Shift or K, held | shield button, held |
-| Special attacks | Q and R | the two small buttons over the attack button |
+| Special attacks | Q, R and F | the three small buttons over the attack button |
 | Take gear | E | tap the sign over the stand |
 | Menu / one step back | Escape | the three bars |
 
-**Special attacks** come at level 3 and level 7, each with a timer on its button. Knight: *charge* (8 s) and *whirl*, a blow all the way
-round (20 s). Mage: *blink*, a few metres at once with a shove where you stood (9 s), and *firefall* (22 s), which burns everybody
-in a marked circle 0.8 s after the mark shows. A special attack called off with guard costs no time.
+**Special attacks:** at level 3 and again at level 7 you choose one of two (tap a card, or 1 and 2); it is yours for the match. Level 10 gives
+the great one. Each has a timer on its button, and one called off with guard costs no time.
+
+| | Level 3 | Level 7 | Level 10 |
+| --- | --- | --- | --- |
+| Knight | *Charge* (8 s), or *Stand fast*: 60 % less harm for 3 s (14 s) | *Whirl*, all the way round (20 s), or *Earthquake*, a line ahead (18 s) | *Great leap* (60 s) |
+| Mage | *Blink* (9 s), or *Ring of frost*, slows everyone close (13 s) | *Firefall*, one marked circle (22 s), or *Fan of fire*, five bolts (15 s) | *Firestorm* (60 s) |
 
 **Playing together:** choose Play together. One makes a game and reads out its three pictures, the others tap them. Each has
 a screen of their own, on either side. The match does not stop for a menu. If somebody leaves, a bot takes their knight;

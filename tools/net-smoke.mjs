@@ -7,13 +7,13 @@ import { pack, unpack } from "../js/net/wire.js";
 import { createRng } from "../js/sim/rng.js";
 import { DT } from "../js/config.js";
 
-{ const i = { mx: 0.5, mz: -1, aim: 2, attack: true, guard: false, take: true, art: 2, far: 7.3 }, o = unpack(pack(i)); assert(Math.abs(o.mx - 0.5) < 0.01 && o.mz === -1 && Math.abs(o.aim - 2) < 1e-3 && o.attack && !o.guard && o.take && o.art === 2 && o.far === 7.3); assert.deepEqual(unpack(pack(null)), { mx: 0, mz: 0, aim: null, attack: false, guard: false, take: false, art: 0, far: null }); }
+{ const i = { mx: 0.5, mz: -1, aim: 2, attack: true, guard: false, take: true, art: 2, pick: 0, far: 7.3 }, o = unpack(pack(i)); assert(Math.abs(o.mx - 0.5) < 0.01 && o.mz === -1 && Math.abs(o.aim - 2) < 1e-3 && o.attack && !o.guard && o.take && o.art === 2 && o.far === 7.3); assert.deepEqual(unpack(pack(null)), { mx: 0, mz: 0, aim: null, attack: false, guard: false, take: false, art: 0, pick: 0, far: null }); for (const art of [1, 2, 3]) assert.equal(unpack(pack({ art })).art, art); for (const pick of [1, 2]) { const p = unpack(pack({ pick })); assert(p.pick === pick && p.art === 0); } }
 // a match put away and taken up again somewhere else goes on the same
-{ const o = { seed: 9, maze: 4, perTeam: 4, humans: [], delve: 700, ticks: 2400, countdown: 1 }, a = createMatch(o), b = createMatch(o); for (const k of a.world.knights) k.level = 8; for (let i = 0; i < 2300; i++) { a.step(); if (i % 97 === 0) b.load(JSON.parse(JSON.stringify(a.save()))); else if (i % 41 === 0) b.load(a.save()); else b.step(); if (i % 40 === 5) assert.equal(a.world.hash(), b.world.hash(), `the same at ${i}`); } }
+{ const o = { seed: 9, maze: 4, perTeam: 4, humans: [], delve: 700, ticks: 2400, countdown: 1, level: 10 }, a = createMatch(o), b = createMatch(o); for (let i = 0; i < 2300; i++) { a.step(); if (i % 97 === 0) b.load(JSON.parse(JSON.stringify(a.save()))); else if (i % 41 === 0) b.load(a.save()); else b.step(); if (i % 40 === 5) assert.equal(a.world.hash(), b.world.hash(), `the same at ${i}`); } }
 
 /** one way: [least, most] ms; loss: share of packets on the fast lane; act(t, session) may interfere */
 function play({ name, way, loss, seats, ticks = 1500, drift = 0, act = () => {} }) {
-  const rng = createRng(77), options = { seed: 21, maze: 3, perTeam: 3, humans: seats, roles: { [seats[1]]: "mage" }, countdown: 90, delve: 450, ticks }, post = [], sent = {}, S = {}; let now = 0, bytes = 0, most = 0;
+  const rng = createRng(77), options = { seed: 21, maze: 3, perTeam: 3, humans: seats, roles: { [seats[1]]: "mage" }, countdown: 90, delve: 450, ticks, level: 10 }, post = [], sent = {}, S = {}; let now = 0, bytes = 0, most = 0;
   const ship = (from, to, v, fast) => { if (S[to]?.dead || S[from]?.dead) return; const size = v instanceof Uint8Array ? v.length : JSON.stringify(v).length; if (from === 0) (bytes += size), (most = Math.max(most, size)); if (fast && rng() < loss) return; const x = v instanceof Uint8Array ? v.slice() : JSON.parse(JSON.stringify(v)); post.push({ at: now + way[0] + rng() * (way[1] - way[0]) * (fast ? 1 : 2), from, to, v: x }); };
   const match = createMatch(options); S[0] = { s: createHost({ match, seats, mine: 0, send: (to, v, fast) => ship(0, to, v, fast) }), next: 0, ms: DT * 1000 };
   for (const q of seats.slice(1)) S[q] = { s: createGuest({ options, seats, mine: q, send: (v, fast) => ship(q, 0, v, fast) }), next: 40 + rng() * 60, ms: DT * 1000 * (1 + drift * (q % 2 ? 1 : -1)) };
@@ -23,7 +23,7 @@ function play({ name, way, loss, seats, ticks = 1500, drift = 0, act = () => {} 
     act(now, S);
     for (const q of seats) { const d = S[q]; if (d.dead || now < d.next) continue; d.next += d.ms / d.s.rate; const w = d.s.match.world, t = Math.floor(now / 33), me = w.knights[q];
       const tap = now > 4000 && t % 40 === (q * 7) % 40; if (tap && me.alive && me.state === "none") presses[q] ??= { now, tick: w.tick };
-      const { sure } = d.s.step({ mx: Math.sin(now / 900 + q), mz: Math.cos(now / 1300 + q * 2), aim: now / 1500 + q, attack: tap, guard: t % 90 > 75, take: t % 20 === 0, art: t % 200 === 60 ? 1 : t % 200 === 130 ? 2 : 0 });
+      const { sure } = d.s.step({ mx: Math.sin(now / 900 + q), mz: Math.cos(now / 1300 + q * 2), aim: now / 1500 + q, attack: tap, guard: t % 90 > 75, take: t % 20 === 0, art: t % 200 === 60 ? 1 : t % 200 === 130 ? 2 : t % 200 === 180 ? 3 : 0, pick: t % 50 === 20 ? 1 + (q % 2) : 0 });
       if (q && !d.s.host && now > 6000) { leads.push(d.s.lead); slips.push(Math.hypot(d.s.slip[2 * q], d.s.slip[2 * q + 1])); d.s.slip.fill(0); }
       if (sure.some((e) => e.type === "end")) { assert(!d.over, "the end is told once"); d.over = true; done++; }
       if (q === seats[1] && presses[q]) { const e = sure.find((e) => (e.type === "swing" || e.type === "cast") && e.who === q); if (e) delay.push(now - presses[q].now), (presses[q] = null); } }

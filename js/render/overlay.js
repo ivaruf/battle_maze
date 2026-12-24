@@ -4,7 +4,7 @@
  * it, so the game says the same with the sound off. And over whoever is about to strike you, a shield: dim while the
  * blow is drawn back, lit and larger once a guard raised now is a perfect one. A bolt on its way to you carries the same.
  */
-import { TEAMS, LEVEL, KNIGHT, WEAPONS, armOf, HZ } from "../config.js";
+import { TEAMS, LEVEL, KNIGHT, ARMS, armOf, HZ } from "../config.js";
 
 const SHIELD = new Path2D("M0-10-8-7v7C-8 6-4 9 0 11 4 9 8 6 8 0v-7Z");
 
@@ -26,7 +26,7 @@ export function createOverlay(canvas) {
         for (let i = 0; i < 2; i++) { g.beginPath(); const q = 5 + k * 20 + i * 7; off ? g.arc(x, y, q, a - 0.8, a + 0.8) : g.arc(x, y, q, 0, 6.2832); g.stroke(); }
       }
       const me = world.knights[mine], sign = (x, y, z, now) => { const p = scene.project(x, y, z), s = now ? 1.7 : 1.1; g.save(); g.translate(p.x, p.y - 30); g.scale(s, s); g.lineJoin = "round"; g.lineWidth = 6; g.strokeStyle = now ? "#fff" : "#0b1a28"; g.stroke(SHIELD); g.lineWidth = 3; g.strokeStyle = "#0b1a28"; g.stroke(SHIELD); g.fillStyle = now ? "#ffd24a" : "#c8402f"; g.fill(SHIELD); g.restore(); };
-      if (me.alive) for (const b of world.bolts) { const dx = me.x - b.x, dz = me.z - b.z, along = dx * b.dx + dz * b.dz, near = along - KNIGHT.r - WEAPONS[b.weapon].size; if (b.team !== me.team && !b.done && along > 0 && near < b.left && Math.abs(dx * b.dz - dz * b.dx) < KNIGHT.r + WEAPONS[b.weapon].size && open(b.x, b.z)) sign(b.x, 1.3, b.z, (near / b.v) * HZ <= KNIGHT.parry - 1); }
+      if (me.alive) for (const b of world.bolts) { const dx = me.x - b.x, dz = me.z - b.z, along = dx * b.dx + dz * b.dz, near = along - KNIGHT.r - ARMS[b.weapon].size; if (b.team !== me.team && !b.done && along > 0 && near < b.left && Math.abs(dx * b.dz - dz * b.dx) < KNIGHT.r + ARMS[b.weapon].size && open(b.x, b.z)) sign(b.x, 1.3, b.z, (near / b.v) * HZ <= KNIGHT.parry - 1); }
       for (const k of world.live) { // only the blows that would reach you
         if (k.state !== "windup" || !k.alive || !me.alive || k.team === me.team || !armOf(k).reach || scene.mind(k.id).seen < 0.5) continue; const dx = me.x - k.x, dz = me.z - k.z, l = Math.hypot(dx, dz) || 1, W = armOf(k);
         if (l > W.reach + (W.dash ? 5.5 : 1.6) || (dx * Math.sin(k.yaw) + dz * Math.cos(k.yaw)) / l < Math.cos(Math.min(3.1, W.arc / 2 + 0.5))) continue;

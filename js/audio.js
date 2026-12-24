@@ -4,7 +4,7 @@
  * A sound beyond a wall is duller and quieter than one in the open: that is how a fight is heard before it is seen.
  * Cues vary by a little playbackRate, never by synthesis. MUSIC and EFFECTS are two gains under one mute.
  */
-const CUES = ["swing-sword", "swing-axe", "swing-mace", "swing-staff", "cast", "bolt", "fire", "hit", "hit-heavy", "block", "parry", "guard-break", "defeat", "take", "spawn", "step", "point", "tick", "start", "end", "win", "lose", "level", "gates", "charge", "whirl", "blink", "storm"];
+const CUES = ["swing-sword", "swing-axe", "swing-mace", "swing-staff", "cast", "bolt", "fire", "hit", "hit-heavy", "block", "parry", "guard-break", "defeat", "take", "spawn", "step", "point", "tick", "start", "end", "win", "lose", "level", "gates", "charge", "whirl", "blink", "storm", "brace", "frost", "quake", "leap"];
 const read = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* not remembered */ } };
 const K = { music: "battle_maze.vol.music.v1", sfx: "battle_maze.vol.sfx.v1", muted: "battle_maze.muted.v1" };
