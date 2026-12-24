@@ -49,7 +49,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
   w.units = [...w.knights];
   for (const c of map.camps) c.crew.forEach((kind, n) => {
     const M = MOBS[kind], T = TIERS[c.tier], p = posts(map, c, n), yaw = rng() * TAU;
-    w.units.push(unit({ id: w.units.length, team: -1, kind, camp: c.id, tier: c.tier, max: M.hp * T.hp, hp: M.hp * T.hp, guard: KNIGHT.guard, alive: true, speed: M.speed, might: T.might, weapon: M.weapon, size: M.size, x: p.x, z: p.z, px: p.x, pz: p.z, yaw, home: { ...p, yaw }, foe: null, back: false, wait: 0 }));
+    w.units.push(unit({ id: w.units.length, team: -1, kind, camp: c.id, tier: c.tier, max: M.hp * T.hp, hp: M.hp * T.hp, guard: KNIGHT.guard, alive: true, speed: M.speed, might: T.might, weapon: M.weapon, size: M.size, x: p.x, z: p.z, px: p.x, pz: p.z, yaw, home: { ...p, yaw }, foe: null, back: false, wait: 0, look: null }));
   });
   const camps = createCamps(w, seed);
   const say = (type, data) => w.events.push({ id: w.eventId++, tick: w.tick, type, ...data });

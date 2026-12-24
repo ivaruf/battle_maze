@@ -17,7 +17,7 @@ import { wrap } from "./world.js";
 const SIGHT = 15, MUSTER = 14 * HZ; // m; ticks before the gates open that a bot sets out for them
 
 export function createBots(world, seed) {
-  const { map } = world, minds = world.knights.map((k) => ({ rng: createRng(seed * 31 + k.id * 7919 + 1), foe: null, goal: null, path: -1, look: 0, wait: 0, side: 1, swap: 0, saw: 0, block: false, gear: null, life: -1, off: 0, stuck: 0, camp: null, shot: 0, swap: 0, dare: false, flee: null, fled: 0 })); // a hand gets one too, for when it lets go
+  const { map } = world, minds = world.knights.map((k) => ({ rng: createRng(seed * 31 + k.id * 7919 + 1), foe: null, goal: null, path: -1, look: 0, wait: 0, side: 1, swap: 0, saw: 0, block: false, gear: null, life: -1, off: 0, stuck: 0, camp: null, shot: 0, swap: 0, dare: false, flee: null, fled: 0, cover: false, duck: false, ward: false })); // a hand gets one too, for when it lets go
 
   function plan(k, m, S) { // once per life: which road, and is there something to pick up on it?
     m.life = k.falls; m.gear = null; m.goal = m.camp = null;

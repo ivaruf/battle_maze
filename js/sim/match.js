@@ -24,6 +24,7 @@ export function createMatch({ seed, maze = 1, teams = 2, perTeam = 4, skill = "n
     world, options, log,
     step(hands = {}) {
       if (tape) hands = tape[world.tick] ?? {};
+      world.map.shut = world.shut; // a match that plays ahead has the same map, and may have left the gates open
       const mine = {}; for (const id of humans) { const h = hands[id]; if (h) mine[id] = h; world.knights[id].bot = h?.bot ? "normal" : null; } log.push(mine);
       return world.step(world.knights.map((k) => (k.bot ? think(k) : hands[k.id] ?? null)));
     },
