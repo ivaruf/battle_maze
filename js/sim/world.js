@@ -1,8 +1,9 @@
 /*
  * world.js — the fight. One step() per tick, fed with intentions, out come positions and confirmed events.
  *
- * WHO STEERS IS NOT ITS BUSINESS. A knight moves by an intent { mx, mz, aim, attack, guard, take }: a hand, a bot and a
- * replay all send the same thing. `attack` and `take` are presses, `guard` is held.
+ * WHO STEERS IS NOT ITS BUSINESS. A knight moves by an intent { mx, mz, aim, attack, guard, take, art, far }: a hand, a bot and a
+ * replay all send the same thing. `attack`, `take` and `art` (1 or 2, a special attack) are presses, `guard` is held, and
+ * `far` is how far away the pointer is, for what is thrown at a place; without it the place is chosen for you.
  *
  * NOTHING IS DECIDED BY WHO COMES FIRST IN A LIST. Every blow of a tick is found against the state the tick began
  * with, and only then are they all applied, so two knights can fell each other. Two hands on one stand: the nearer
@@ -10,6 +11,11 @@
  *
  * BOLTS from a staff are things in the world (w.bolts), so everyone can see one coming, step aside, take it on a guard,
  * or with a perfect guard send it back to whoever cast it.
+ *
+ * w.zones are the pieces of ground something is about to fall on. Everyone can see them, and walk out of them.
+ *
+ * save() is everything that changes, as plain data, and load() puts it into any world made with the same options. That is
+ * what a networked game guesses ahead with (js/net/session.js).
  *
  * w.units is everybody: the knights first, then the raiders of every camp (mobs.js), under the same rules of blow, guard
  * and bolt. An id is a place in w.units. w.live is who takes part this tick: a sleeping camp does not.
@@ -21,20 +27,20 @@
  * confirmed ones.
  */
 import { sin, cos, atan2, asin, hypot, decay } from "./trig.js";
-import { DT, KNIGHT, WEAPONS, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS, ROLES, LEVEL, MOBS, TIERS } from "../config.js";
+import { DT, KNIGHT, WEAPONS, ARMS, ARTS, armOf, BARE_GUARD, GUARD_ARC, SLOW, STAND, MATCH, SKILLS, ROLES, LEVEL, MOBS, TIERS } from "../config.js";
 import { createRng } from "./rng.js";
 import { createCamps, posts } from "./mobs.js";
 
 const TAU = Math.PI * 2;
 export const wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
-const IDLE = { mx: 0, mz: 0, aim: null, attack: false, guard: false, take: false };
+const IDLE = { mx: 0, mz: 0, aim: null, attack: false, guard: false, take: false, art: 0, far: null };
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
 export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve = 0, countdown = MATCH.countdown }) {
   const unit = (o) => ({ bot: null, role: null, x: 0, z: 0, vx: 0, vz: 0, px: 0, pz: 0, yaw: 0, alive: false, hp: 0, guard: 0, might: 1, speed: 1, level: 1, xp: 0, slain: 0,
-    weapon: "sword", shield: false, state: "none", t: 0, wind: 0, held: false, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, ...o });
+    weapon: "sword", shield: false, state: "none", t: 0, wind: 0, held: false, hits: [], buffer: 0, up: 0, quiet: 0, safe: 0, back: 0, kills: 0, falls: 0, using: null, cool: [0, 0], art: 0, artT: 0, ...o });
   const rng = createRng(seed), w = {
-    map, seed, tick: 0, phase: "countdown", left: ticks, countdown, eventId: 0, events: [], result: null, bolts: [], boltId: 0,
+    map, seed, tick: 0, phase: "countdown", left: ticks, countdown, eventId: 0, events: [], result: null, bolts: [], boltId: 0, zones: [],
     shut: delve > 0, delve, live: [], camps: [],
     score: map.spawns.map(() => 0),
     knights: roster.map((r, id) => { const R = ROLES[r.role ?? "knight"]; return unit({ id, team: r.team, bot: r.bot ?? null, role: r.role ?? "knight", max: R.hp, speed: R.speed }); }),
@@ -56,12 +62,12 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
       const foe = Math.min(18, ...foes.map((o) => hypot(o.x - s.x, o.z - s.z))), crowd = w.knights.some((o) => o.alive && hypot(o.x - s.x, o.z - s.z) < 1.4) ? 12 : 0;
       const v = foe - crowd + rng() * 2; if (v > bs) (bs = v), (best = s);
     });
-    Object.assign(k, { x: best.x, z: best.z, px: best.x, pz: best.z, vx: 0, vz: 0, yaw: best.yaw, alive: true, hp: k.max, guard: KNIGHT.guard, weapon: ROLES[k.role].weapon, shield: false, state: "none", t: 0, hits: [], buffer: 0, up: 0, quiet: 999, safe: first ? 0 : KNIGHT.safe });
+    Object.assign(k, { x: best.x, z: best.z, px: best.x, pz: best.z, vx: 0, vz: 0, yaw: best.yaw, alive: true, hp: k.max, guard: KNIGHT.guard, weapon: ROLES[k.role].weapon, shield: false, state: "none", t: 0, hits: [], buffer: 0, using: null, art: 0, artT: 0, up: 0, quiet: 999, safe: first ? 0 : KNIGHT.safe });
     say("spawn", { who: k.id, x: k.x, z: k.z });
   }
   for (const k of w.knights) spawn(k, true);
 
-  const set = (k, state, t) => { k.state = state; k.t = t; };
+  const set = (k, state, t) => { k.state = state; k.t = t; if (state !== "windup" && state !== "active" && state !== "recover") k.using = null; };
   /** is `k` covered against a blow coming from (x, z)? */
   const covered = (k, x, z) => k.up >= KNIGHT.raise && Math.abs(wrap(atan2(x - k.x, z - k.z) - k.yaw)) < (k.shield ? GUARD_ARC.shield : GUARD_ARC.bare) / 2;
 
@@ -70,27 +76,52 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
     w.bolts.push(b); say("cast", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw });
   }
 
+  /** the ground something is to fall on: where the pointer is, or on whoever is most nearly ahead */
+  function mark(k, W, far) {
+    let dx = sin(k.yaw), dz = cos(k.yaw), d = 7;
+    if (Number.isFinite(far)) d = Math.max(1, Math.min(W.range, far));
+    else { let bs = 1e9; for (const o of w.live) {
+      if (!o.alive || o.team === k.team) continue; const x = o.x + o.vx * W.delay * DT * 0.4 - k.x, z = o.z + o.vz * W.delay * DT * 0.4 - k.z, l = hypot(x, z), off = Math.abs(wrap(atan2(x, z) - k.yaw)); if (l > W.range || l < 0.1 || off > 0.6 || !map.clear(k.x, k.z, o.x, o.z)) continue;
+      const v = off * 8 + l * 0.3 + (o.kind ? 3 : 0); if (v < bs) (bs = v), (dx = x / l), (dz = z / l), (d = l);
+    } }
+    d = Math.max(0, Math.min(d, map.ray(k.x, k.z, dx, dz, d + 0.6) - 0.6));
+    w.zones.push({ who: k.id, team: k.team, weapon: "storm", x: k.x + dx * d, z: k.z + dz * d, t: W.delay, wind: W.delay }); say("mark", { who: k.id, weapon: "storm", x: k.x + dx * d, z: k.z + dz * d });
+  }
+  /** gone from here, there at once: the way you are walking, or straight ahead, and never through stone */
+  function blink(k, i, W) {
+    let dx = num(i.mx), dz = num(i.mz); const l = hypot(dx, dz), x = k.x, z = k.z; if (l > 0.2) (dx /= l), (dz /= l); else (dx = sin(k.yaw)), (dz = cos(k.yaw));
+    const d = Math.max(0, Math.min(W.step, map.ray(x, z, dx, dz, W.step + KNIGHT.r) - KNIGHT.r)); k.x += dx * d; k.z += dz * d; map.hit(k, KNIGHT.r); k.px = k.x; k.pz = k.z; k.vx = dx * 3; k.vz = dz * 3; k.safe = 0; set(k, "none", 0);
+    w.zones.push({ who: k.id, team: k.team, weapon: "blink", x, z, t: 1, wind: 1 }); say("blink", { who: k.id, x, z, tox: k.x, toz: k.z });
+  }
+
   function act(k, i) {
     k.quiet++;
     if (k.safe > 0) k.safe--;
     if (i.attack) k.buffer = 7; else if (k.buffer > 0) k.buffer--; // a press a moment early still counts
-    const W = WEAPONS[k.weapon], turn = k.state === "none" ? 1 : W.turn;
+    if (i.art) (k.art = i.art), (k.artT = 8); else if (k.artT > 0 && --k.artT === 0) k.art = 0;
+    const W = armOf(k), turn = k.state === "none" ? 1 : W.turn;
     if (Number.isFinite(i.aim)) { const d = wrap(i.aim - k.yaw), m = KNIGHT.turn * DT * turn; k.yaw = wrap(k.yaw + Math.max(-m, Math.min(m, d))); }
     if (k.state !== "none" && --k.t <= 0) {
-      if (k.state === "windup") { set(k, "active", W.active); k.hits = []; if (W.speed) loose(k, W); else k.vx += sin(k.yaw) * W.lunge, k.vz += cos(k.yaw) * W.lunge; }
+      if (k.state === "windup") { set(k, "active", W.active); k.hits = []; if (k.using) k.cool[ROLES[k.role].arts.indexOf(k.using)] = W.cool; if (W.speed) loose(k, W); else if (W.delay) mark(k, W, i.far); else if (W.lunge) k.vx += sin(k.yaw) * W.lunge, k.vz += cos(k.yaw) * W.lunge; }
       else if (k.state === "active") set(k, "recover", W.recover);
       else set(k, "none", 0);
     }
     // pressing guard calls off a blow that has not fallen yet, and the tail of one that has: a guard asked for comes
     if (i.guard && !k.held && (k.state === "windup" || (k.state === "recover" && k.t <= W.recover / 2))) { set(k, "none", 0); k.buffer = 0; }
     k.held = !!i.guard;
+    const name = k.art && k.role ? ROLES[k.role].arts[k.art - 1] : null;
+    if (name && k.level >= LEVEL.arts[k.art - 1] && k.cool[k.art - 1] === 0) {
+      const A = ARTS[name]; // a step away calls off a blow of your own; the others wait until your hands are free
+      if (A.step) { if (k.state !== "stagger" && k.state !== "flinch") { k.cool[k.art - 1] = A.cool; k.art = k.artT = k.buffer = 0; blink(k, i, A); } }
+      else if (k.state === "none") { k.art = k.artT = k.buffer = 0; k.up = 0; k.safe = 0; k.wind = A.windup + (SKILLS[k.bot]?.tell ?? 0); k.using = name; set(k, "windup", k.wind); say("swing", { who: k.id, weapon: name, x: k.x, z: k.z, yaw: k.yaw }); }
+    }
     if (k.state === "none" && k.buffer > 0) { k.buffer = 0; k.up = 0; k.safe = 0; k.wind = W.windup + (SKILLS[k.bot]?.tell ?? 0); set(k, "windup", k.wind); say("swing", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw }); }
     k.up = k.state === "none" && i.guard && k.guard > 0 ? k.up + 1 : 0;
     if (k.quiet > KNIGHT.guardWait && !k.up) k.guard = Math.min(KNIGHT.guard, k.guard + KNIGHT.guardBack * DT);
     if (k.quiet > KNIGHT.healWait) k.hp = Math.min(k.max, k.hp + KNIGHT.heal * DT);
     let mx = num(i.mx), mz = num(i.mz); const l = hypot(mx, mz); if (l > 1) (mx /= l), (mz /= l);
     const v = KNIGHT.speed * k.speed * (k.up ? SLOW.guard : SLOW[k.state] ?? 1), e = 1 - decay(KNIGHT.accel * DT);
-    k.vx += (mx * v - k.vx) * e; k.vz += (mz * v - k.vz) * e;
+    const dash = k.state === "active" && ARTS[k.using]?.dash; if (dash) (k.vx = sin(k.yaw) * dash), (k.vz = cos(k.yaw) * dash); else (k.vx += (mx * v - k.vx) * e), (k.vz += (mz * v - k.vz) * e);
     k.x += k.vx * DT; k.z += k.vz * DT;
   }
 
@@ -121,6 +152,14 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
       if (!met.length && (stone || b.left <= 1e-9)) { b.done = true; if (stone || W.blast) spend(b, found, null); }
     }
   }
+  /** what was to fall, falls: on everyone still standing there and not behind stone */
+  function land(found) {
+    w.zones = w.zones.filter((b) => b.t > 0);
+    for (const b of w.zones) {
+      if (--b.t > 0) continue; const W = ARTS[b.weapon], k = w.units[b.who]; say("burst", { who: b.who, weapon: b.weapon, x: b.x, z: b.z, yaw: 0 });
+      for (const o of w.live) { const dx = o.x - b.x, dz = o.z - b.z, d = hypot(dx, dz); if (!o.alive || o.team === b.team || o.safe > 0 || d > W.r + KNIGHT.r * 0.5 || !map.clear(b.x, b.z, o.x, o.z)) continue; found.push({ k, o, W, b, splash: true, damage: W.damage * k.might, ux: dx / (d || 1), uz: dz / (d || 1), block: o.up >= KNIGHT.raise }); }
+    }
+  }
   /** a bolt ends here. One with a blast reaches further, but not round stone */
   function spend(b, found, but) {
     const W = WEAPONS[b.weapon], x = b.x - b.dx * 0.05, z = b.z - b.dz * 0.05; b.done = true; say("burst", { who: b.who, weapon: b.weapon, x, z, yaw: atan2(b.dx, b.dz) }); if (!W.blast) return;
@@ -131,21 +170,21 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
   }
 
   function blows() {
-    const found = []; fly(found);
+    const found = []; fly(found); land(found);
     for (const k of w.live) {
       if (!k.alive || k.state !== "active") continue;
-      const W = WEAPONS[k.weapon]; if (W.speed) continue;
+      const W = armOf(k); if (!W.reach) continue;
       for (const o of w.live) {
         if (!o.alive || o.team === k.team || o.safe > 0 || k.hits.includes(o.id)) continue;
         const dx = o.x - k.x, dz = o.z - k.z, d = hypot(dx, dz); if (d > W.reach + KNIGHT.r) continue;
         const slack = asin(Math.min(1, KNIGHT.r / Math.max(d, KNIGHT.r)));
         if (Math.abs(wrap(atan2(dx, dz) - k.yaw)) > W.arc / 2 + slack || !map.clear(k.x, k.z, o.x, o.z)) continue;
-        k.hits.push(o.id); found.push({ k, o, W, damage: W.damage * k.might, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, k.x, k.z) });
+        k.hits.push(o.id); found.push({ k, o, W, by: k.using ?? k.weapon, damage: W.damage * k.might, ux: dx / (d || 1), uz: dz / (d || 1), block: covered(o, k.x, k.z) });
       }
     }
     const felled = new Map(), grown = [];
-    for (const { k, o, W, b, damage, splash, ux, uz, block } of found) { // a blast adds to the list while it is read
-      const at = { who: k.id, whom: o.id, weapon: b ? b.weapon : k.weapon, x: o.x - ux * 0.45, z: o.z - uz * 0.45, yaw: b ? atan2(ux, uz) : k.yaw };
+    for (const { k, o, W, b, by, damage, splash, ux, uz, block } of found) { // a blast adds to the list while it is read
+      const at = { who: k.id, whom: o.id, weapon: b ? b.weapon : by, x: o.x - ux * 0.45, z: o.z - uz * 0.45, yaw: b ? atan2(ux, uz) : k.yaw };
       o.quiet = 0; k.quiet = Math.min(k.quiet, KNIGHT.guardWait);
       if (b && !splash && block && !o.bot && o.up <= KNIGHT.parry) { // a perfect guard sends a bolt home, a little faster
         const dx = k.x - o.x, dz = k.z - o.z, d = hypot(dx, dz), back = k.alive && d > 1e-6; o.guard = Math.min(KNIGHT.guard, o.guard + 25);
@@ -162,7 +201,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
       }
       const heavy = o.kind === "captain"; // too big to be thrown about, and not stopped by a cut: step aside, or guard
       o.hp -= damage; o.vx += ux * W.push * (heavy ? 0.3 : 1); o.vz += uz * W.push * (heavy ? 0.3 : 1); if (o.kind && k.role && !o.back) o.foe = k.id;
-      if (!heavy && o.state !== "stagger" && !(o.state === "active") && !(WEAPONS[o.weapon].windup > 8 && !WEAPONS[o.weapon].speed && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
+      if (!heavy && o.state !== "stagger" && !(o.state === "active") && !(armOf(o).windup > 8 && armOf(o).reach && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
       say("hit", { ...at, damage: Math.round(damage), hp: Math.max(0, Math.round(o.hp)) });
       if (o.hp <= 0) felled.set(o, [...(felled.get(o) ?? []), { k, damage, weapon: at.weapon }]);
     }
@@ -225,7 +264,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
       return w.events;
     }
     const wish = w.live.map((k) => (k.role ? intents[k.id] ?? IDLE : camps.think(k))); w.live.forEach((k, i) => act(k, wish[i])); // everybody makes up their mind before anybody moves
-    jostle(); blows(); takes(intents);
+    jostle(); blows(); takes(intents); for (const k of w.knights) for (const n of [0, 1]) if (k.cool[n] > 0) k.cool[n]--;
     for (const k of w.knights) if (!k.alive && --k.back <= 0) spawn(k, false);
     if (w.shut && --w.delve <= 0) { w.shut = map.shut = false; for (const c of w.camps) for (const m of c.mobs) m.alive = false; say("gates", {}); }
     if (--w.left <= 0) {
@@ -234,7 +273,11 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
     }
     return w.events;
   };
+  const PLAIN = ["tick", "phase", "left", "countdown", "eventId", "result", "boltId", "shut", "delve"];
+  w.save = () => ({ now: PLAIN.map((k) => w[k]), rng: rng.state, score: [...w.score], units: w.units.map((k) => ({ ...k, hits: [...k.hits], cool: [...k.cool] })), live: w.live.map((k) => k.id), stands: w.stands.map((s) => s.back), bolts: w.bolts.map((b) => ({ ...b })), zones: w.zones.map((b) => ({ ...b })), camps: camps.save() });
+  /** takes over what it is given: one saved state is good for one load() */
+  w.load = (s) => { PLAIN.forEach((k, i) => (w[k] = s.now[i])); rng.state = s.rng; w.score = s.score; s.units.forEach((k, i) => Object.assign(w.units[i], k)); w.live = s.live.map((i) => w.units[i]); s.stands.forEach((b, i) => (w.stands[i].back = b)); w.bolts = s.bolts; w.zones = s.zones; camps.load(s.camps); w.events = []; };
   /** a fingerprint of everything that matters, for replays */
-  w.hash = () => { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ (Math.round(v * 1e4) | 0), 16777619); }; for (const k of w.units) [k.x, k.z, k.yaw, k.hp, k.guard, k.t, k.kills, k.falls, k.level, k.xp].forEach(add); for (const b of w.bolts) [b.x, b.z, b.who, b.left].forEach(add); w.score.forEach(add); add(w.eventId); return (h >>> 0).toString(16); };
+  w.hash = () => { let h = 2166136261; const add = (v) => { h = Math.imul(h ^ (Math.round(v * 1e4) | 0), 16777619); }; for (const k of w.units) [k.x, k.z, k.yaw, k.hp, k.guard, k.t, k.kills, k.falls, k.level, k.xp].forEach(add); for (const k of w.knights) k.cool.forEach(add); for (const b of w.bolts) [b.x, b.z, b.who, b.left].forEach(add); for (const b of w.zones) [b.x, b.z, b.t].forEach(add); w.score.forEach(add); add(w.eventId); return (h >>> 0).toString(16); };
   return w;
 }

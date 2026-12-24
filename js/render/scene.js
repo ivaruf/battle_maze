@@ -8,7 +8,7 @@ import { createPaint } from "./paint.js";
 import { createArena } from "./arena.js";
 import { createKnights } from "./knights.js";
 import { Crowd, Geo, C } from "./kit.js";
-import { QUALITY_LEVELS, TEAMS, WEAPONS } from "../config.js";
+import { QUALITY_LEVELS, TEAMS, WEAPONS, ARMS } from "../config.js";
 
 const light = (e) => ["sword", "staff", "cudgel", "javelin"].includes(e.weapon);
 const PITCH = 0.98, FOV = 0.5, BITS = 460;
@@ -18,7 +18,7 @@ export function createScene(canvas, map, level) {
   const scale = () => engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_LEVELS[level].dpr)); scale();
   const scene = new BABYLON.Scene(engine); scene.clearColor = new BABYLON.Color4(0.05, 0.32, 0.42, 1); scene.skipPointerMovePicking = true; scene.autoClear = true;
   const camera = new BABYLON.TargetCamera("camera", new BABYLON.Vector3(0, 30, -20), scene); camera.fov = FOV; camera.minZ = 2; camera.maxZ = 260;
-  const paint = createPaint(scene), arena = createArena(scene, paint, map); let knights = null, stage = null;
+  const paint = createPaint(scene); let arena = createArena(scene, paint, map), knights = null, stage = null;
   const aim = new BABYLON.Vector3(0, 0, 0), place = new BABYLON.Vector3(0, 0, 0); let cx = 0, cz = 0, dist = 40, shake = 0, spin = 0, snap = true;
 
   /* ---------- sparks and dust: one pool each, written over when full ---------- */
@@ -29,6 +29,7 @@ export function createScene(canvas, map, level) {
   const HUES = [[1, 0.72, 0.28], [0.85, 0.75, 0.62], ...TEAMS.map((t) => t.rgb), [1, 0.86, 0.45]];
   function burst(x, y, z, yaw, n, power, hue = 0) { n = Math.round(n * QUALITY_LEVELS[level].sparks); for (let i = 0; i < n; i++) { const a = yaw + (Math.random() - 0.5) * 2.4, v = power * (0.35 + Math.random()); bit(x, y, z, Math.sin(a) * v, 1.5 + Math.random() * power * 0.7, Math.cos(a) * v, 0.16 + Math.random() * 0.24, 0.05 + Math.random() * 0.05, 0, hue); } bit(x, y, z, 0, 0, 0, 0.13, 0.55 + power * 0.06, 2, hue); }
   const puff = (x, z, n, s = 0.4) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; bit(x, 0.15, z, Math.sin(a) * 1.4, 0.5, Math.cos(a) * 1.4, 0.4 + Math.random() * 0.3, s * (0.6 + Math.random() * 0.6), 1, 1); } };
+  const ring = (x, z, n, v, s, hue) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.28; bit(x, 0.35, z, Math.sin(a) * v, 0.5, Math.cos(a) * v, 0.36, s, 3, hue(i)); } };
   function drawBits(dt) {
     const c = Math.cos(PITCH), s = Math.sin(PITCH);
     for (let i = 0; i < BITS; i++) {
@@ -55,6 +56,11 @@ export function createScene(canvas, map, level) {
       m[0] = 1.5; m[1] = m[2] = m[4] = m[5] = 0; m[6] = 1.5; m[8] = 0; m[9] = 1; m[10] = 0; m[12] = x; m[13] = 0.06; m[14] = z; pool.put(m, ...rgb, 0.55);
       if (puffs && dt) { bit(x - b.dx * 0.2, 1.05, z - b.dz * 0.2, b.dx * 2, 0, b.dz * 2, 0.26, s * 0.55, 3, W.blast && Math.random() < 0.5 ? 0 : 2 + b.team); if (W.blast || Math.random() < 0.35) bit(x, 1.05, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.3, 0.05, 0, W.blast ? 0 : 2 + b.team); }
     }
+    for (const b of world.zones) { // fire on its way down to a marked piece of ground
+      if (b.weapon !== "storm" || b.t < 1 || !sees(b.x, b.z)) continue; const q = Math.min(1, (b.wind - b.t + part) / b.wind), y = 1 + (1 - q) * 15, s = 0.9 + q * 0.7, x = b.x + (1 - q) * 3.4, z = b.z + (1 - q) * 5, rgb = TEAMS[b.team].rgb;
+      m[0] = s; m[1] = m[2] = m[4] = m[8] = 0; m[5] = Math.cos(PITCH) * s; m[6] = m[9] = Math.sin(PITCH) * s; m[10] = -Math.cos(PITCH) * s; m[12] = x; m[13] = y; m[14] = z; orb.put(m, ...rgb, 2); if (puffs && dt) bit(x, y, z, 0.6, 2, 1, 0.34, s * 0.8, 3, Math.random() < 0.7 ? 0 : 2 + b.team);
+      m[0] = 1.2 + q * 3; m[5] = 0; m[6] = m[0]; m[9] = 1; m[10] = 0; m[12] = b.x; m[13] = 0.065; m[14] = b.z; pool.put(m, 1, 0.55, 0.15, q * 0.6);
+    }
     orb.flush(); pool.flush(); flying.flush();
   }
 
@@ -62,6 +68,8 @@ export function createScene(canvas, map, level) {
   return {
     engine, scene,
     show(world) { stage = world; knights?.dispose(); knights = createKnights(scene, paint, world, world.stands); snap = true; },
+    /** another maze: everything the old one was made of goes */
+    remap(next) { const old = new Set(arena.made); map = next; for (const x of old) x.dispose(); arena = createArena(scene, paint, map); snap = true; },
     quality(l) { level = l; scale(); },
     resize() { scale(); engine.resize(); },
     /** confirmed events only: nothing here is drawn for a swing that might have landed */
@@ -72,8 +80,11 @@ export function createScene(canvas, map, level) {
       if (e.type === "parry") { burst(e.x, 1.15, e.z, e.yaw + Math.PI, 30, 9, 4); bit(e.x, 1.15, e.z, 0, 0, 0, 0.24, 2.6, 2, 4); if (me) shake = Math.max(shake, 0.22); }
       if (e.type === "break") { burst(e.x, 1.1, e.z, e.yaw, 24, 8, 4); puff(e.x, e.z, 5); if (me) shake = Math.max(shake, 0.32); }
       if (e.type === "defeat") { puff(e.x, e.z, 8, 0.5); if (me) shake = Math.max(shake, 0.26); }
-      if (e.type === "cast" && !WEAPONS[e.weapon].thrown) { const t = 2 + stage.units[e.who].team; burst(e.x + Math.sin(e.yaw) * 0.8, 1.1, e.z + Math.cos(e.yaw) * 0.8, e.yaw, 6, 4, t); }
-      if (e.type === "burst") { const hot = !!WEAPONS[e.weapon].blast, t = WEAPONS[e.weapon].thrown ? 1 : 2 + stage.units[e.who].team; burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
+      if (e.type === "cast" && !ARMS[e.weapon].thrown) { const t = 2 + stage.units[e.who].team; burst(e.x + Math.sin(e.yaw) * 0.8, 1.1, e.z + Math.cos(e.yaw) * 0.8, e.yaw, 6, 4, t); }
+      if (e.type === "blink") { const t = 2 + stage.units[e.who].team, n = 14; for (let i = 0; i <= n; i++) { const q = i / n; bit(e.x + (e.tox - e.x) * q, 0.5 + Math.random() * 1.1, e.z + (e.toz - e.z) * q, 0, 0.6, 0, 0.25 + q * 0.25, 0.42, 3, t); } bit(e.tox, 1, e.toz, 0, 0, 0, 0.2, 1.7, 2, t); }
+      if (e.type === "burst" && e.weapon === "blink") { const t = 2 + stage.units[e.who].team; ring(e.x, e.z, 18, 8, 0.45, () => t); bit(e.x, 0.9, e.z, 0, 0, 0, 0.2, 2.2, 2, t); return; }
+      if (e.type === "burst" && e.weapon === "storm") { const t = 2 + stage.units[e.who].team; bit(e.x, 1.2, e.z, 0, 0, 0, 0.34, 5.6, 2, 0); bit(e.x, 0.8, e.z, 0, 0, 0, 0.5, 3.6, 2, t); ring(e.x, e.z, 26, 13, 0.75, (i) => (i % 3 ? 0 : t)); ring(e.x, e.z, 14, 6, 0.9, () => 0); for (let i = 0; i < 5; i++) burst(e.x, 0.6, e.z, i * 1.26, 9, 11, 0); puff(e.x, e.z, 9, 0.8); shake = Math.max(shake, me ? 0.5 : 0.3); return; }
+      if (e.type === "burst") { const hot = !!ARMS[e.weapon].blast, t = ARMS[e.weapon].thrown ? 1 : 2 + stage.units[e.who].team; burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
       if (e.type === "slain") puff(e.x, e.z, 5, 0.4);
       if (e.type === "level") { for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; bit(e.x + Math.sin(a) * 0.7, 0.2, e.z + Math.cos(a) * 0.7, Math.sin(a) * 1.4, 6 + Math.random() * 5, Math.cos(a) * 1.4, 0.5 + Math.random() * 0.4, 0.08, 0, 4); } bit(e.x, 0.8, e.z, 0, 0, 0, 0.45, 2.4, 2, 4); }
       if (e.type === "take") burst(e.x, 1.2, e.z, 0, 12, 3, 4);
@@ -87,7 +98,7 @@ export function createScene(canvas, map, level) {
     mind: (i) => knights.mind[i],
     /** view: { mine, aim, ax, az, sees, attract, win } */
     frame(dt, time, part, view) {
-      knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot, cx, cz);
+      knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot, cx, cz, view.slip);
       const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
       if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else { spin += dt * 0.07; const f = knights.crowded(); (tx = f[0] + Math.sin(spin) * 1.5 + (wide > 1.1 ? -4.5 : 0)), (tz = f[1] + (wide > 1.1 ? 0 : -8.5)), (td = wide > 1 ? 27 : 30); }
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);

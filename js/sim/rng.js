@@ -9,5 +9,7 @@ export function createRng(seed) {
   };
   next.range = (lo, hi) => lo + next() * (hi - lo);
   next.int = (lo, hi) => lo + Math.floor(next() * (hi - lo + 1));
+  /** where in the stream we are: enough to go on from here somewhere else */
+  Object.defineProperty(next, "state", { get: () => a, set: (v) => (a = v | 0) });
   return next;
 }

@@ -10,14 +10,14 @@
  * and then go to the middle, because that is where the others are.
  */
 import { sin, cos, atan2, hypot } from "./trig.js";
-import { SKILLS, WEAPONS, KNIGHT, HZ } from "../config.js";
+import { SKILLS, WEAPONS, ROLES, LEVEL, ARTS, armOf, KNIGHT, HZ } from "../config.js";
 import { createRng } from "./rng.js";
 import { wrap } from "./world.js";
 
 const SIGHT = 15, MUSTER = 14 * HZ; // m; ticks before the gates open that a bot sets out for them
 
 export function createBots(world, seed) {
-  const { map } = world, minds = world.knights.map((k) => k.bot && { rng: createRng(seed * 31 + k.id * 7919 + 1), foe: null, goal: null, path: -1, look: 0, wait: 0, side: 1, swap: 0, saw: 0, block: false, gear: null, life: -1, off: 0, stuck: 0, camp: null });
+  const { map } = world, minds = world.knights.map((k) => ({ rng: createRng(seed * 31 + k.id * 7919 + 1), foe: null, goal: null, path: -1, look: 0, wait: 0, side: 1, swap: 0, saw: 0, block: false, gear: null, life: -1, off: 0, stuck: 0, camp: null, shot: 0, swap: 0, dare: false, flee: null, fled: 0 })); // a hand gets one too, for when it lets go
 
   function plan(k, m, S) { // once per life: which road, and is there something to pick up on it?
     m.life = k.falls; m.gear = null; m.goal = m.camp = null;
@@ -39,8 +39,19 @@ export function createBots(world, seed) {
     return best;
   }
 
-  return function think(k) {
-    const m = minds[k.id], S = SKILLS[k.bot], out = { mx: 0, mz: 0, aim: k.yaw, attack: false, guard: false, take: false };
+  const has = (k, n) => k.level >= LEVEL.arts[n] && k.cool[n] === 0;
+  /** is this the moment for a special attack? Never on one lone raider: they are worth waiting with */
+  function special(k, m, o, d, S) {
+    const near = (r, x, z) => { let n = 0; for (const q of world.live) if (q.alive && q.team !== k.team && hypot(q.x - x, q.z - z) < r) n += q.kind && !q.size ? 0.5 : 1; return n; }, [one, two] = ROLES[k.role].arts;
+    if (!m.dare || k.state !== "none") return 0;
+    if (two === "whirl" && has(k, 1) && d < 2.6 && near(ARTS.whirl.reach, k.x, k.z) >= (o.kind ? 1.5 : 1)) return 2;
+    if (two === "storm" && has(k, 1) && d < 11 && d > 3 && near(ARTS.storm.r, o.x, o.z) >= (o.kind ? 1.5 : 1)) return 2;
+    if (one === "charge" && has(k, 0) && d > 3 && d < 5.5 && (!o.kind || o.size) && map.walk(k.x, k.z, o.x, o.z)) return 1;
+    return one === "blink" && has(k, 0) && d < 2.6 && !(o.kind && !o.size) ? 1 : 0;
+  }
+
+  function think(k) {
+    const m = minds[k.id], S = SKILLS[k.bot], out = { mx: 0, mz: 0, aim: k.yaw, attack: false, guard: false, take: false, art: 0, far: null };
     if (!k.alive) return out;
     if (m.life !== k.falls) plan(k, m, S);
     if (--m.look <= 0) { // who is in front of me? Looked up five times a second, each bot on its own beat
@@ -48,7 +59,7 @@ export function createBots(world, seed) {
       for (const o of world.live) { if (!o.alive || o.team === k.team) continue; const d = hypot(o.x - k.x, o.z - k.z), v = d - (o.id === m.foe ? 1.5 : 0) + (o.hp < 40 ? -1 : 0) + (WEAPONS[k.weapon].speed ? 0 : 2.5 * mates(k, o)) + (o.kind ? 2 : 0); if (d < SIGHT && v < bs && map.clear(k.x, k.z, o.x, o.z)) (bs = v), (best = o); }
       const lost = m.foe === null ? null : world.units[m.foe]; if (!best && lost?.alive) m.goal = { x: lost.x, z: lost.z }; // slipped behind something: look there
       m.foe = best ? best.id : null;
-      m.off = (m.rng() - 0.5) * 2 * S.aim;
+      m.off = (m.rng() - 0.5) * 2 * S.aim; m.dare = m.rng() < S.art;
     }
     if (m.wait > 0) m.wait--;
     const o = m.foe === null ? null : world.units[m.foe], W = WEAPONS[k.weapon];
@@ -58,7 +69,7 @@ export function createBots(world, seed) {
     if (o?.alive) {
       const dx = o.x - k.x, dz = o.z - k.z, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, reach = (W.reach ?? 0) + KNIGHT.r * 0.7;
       out.aim = atan2(dx, dz) + m.off;
-      const facesMe = Math.abs(wrap(atan2(-dx, -dz) - o.yaw)) < 1.1, danger = (o.state === "windup" || o.state === "active") && facesMe && d < (WEAPONS[o.weapon].reach ?? 0) + 1.4;
+      const facesMe = Math.abs(wrap(atan2(-dx, -dz) - o.yaw)) < 1.1, danger = (o.state === "windup" || o.state === "active") && facesMe && d < (armOf(o).reach ?? 0) + (armOf(o).dash ? 5 : 1.4);
       if (danger) { if (m.saw++ === 0) m.block = m.rng() < S.block; } else m.saw = 0;
       const guarding = danger && m.block && m.saw > S.react && k.guard > 22;
       if (--m.swap <= 0) { m.swap = m.rng.int(18, 60); m.side = m.rng() < 0.5 ? -1 : 1; m.cover = m.rng() < S.block * (k.shield ? 1 : 0.4); }
@@ -78,6 +89,8 @@ export function createBots(world, seed) {
         const aimed = Math.abs(wrap(atan2(dx, dz) - k.yaw)) < W.arc / 2;
         if (!waits && k.state === "none" && aimed && d < reach * 0.92 && (m.wait <= 0 || open)) { out.attack = true; m.wait = m.rng.int(...S.pause) + (o.up && k.weapon !== "mace" ? 6 : 0); }
       }
+      if (Math.abs(wrap(atan2(dx, dz) - k.yaw)) < 0.3 || W.speed) out.art = special(k, m, o, d, S);
+      if (out.art === 1 && W.speed) (mx = -ux + -uz * m.side * 0.6), (mz = -uz + ux * m.side * 0.6); // a mage steps out from under a sword
       if (d > (W.speed ? 9 : 2.2) && !map.walk(k.x, k.z, o.x, o.z)) [mx, mz] = map.road(k.x, k.z, o.x, o.z);
     } else {
       m.saw = 0;
@@ -99,7 +112,14 @@ export function createBots(world, seed) {
       if (m.ward && k.guard > 30) { out.guard = true; out.attack = false; out.aim = atan2(shot.x - k.x, shot.z - k.z); }
       else if (m.duck) { const s = (k.x - shot.x) * shot.dz - (k.z - shot.z) * shot.dx < 0 ? -1 : 1; (mx = shot.dz * s), (mz = -shot.dx * s); }
     }
+    // ground that something is about to fall on: get off it, if it was noticed in time
+    const hot = world.zones.find((b) => b.team !== k.team && b.t > 1 && hypot(b.x - k.x, b.z - k.z) < ARTS[b.weapon].r + 0.7);
+    if (!hot) m.fled = 0; else if ((m.fled += 1) === 1) m.flee = m.rng() < 0.3 + S.block; else if (m.flee && m.fled > S.react) { const x = k.x - hot.x, z = k.z - hot.z, d = hypot(x, z) || 1, r = map.ray(k.x, k.z, x / d, z / d, 2) < 1.2 ? 1 : 0; (mx = x / d - (z / d) * r * 1.5), (mz = z / d + (x / d) * r * 1.5); out.attack = false; }
     const l = hypot(mx, mz) || 1; out.mx = mx / Math.max(1, l); out.mz = mz / Math.max(1, l); if (!o?.alive && l < 1) (out.mx = mx / l), (out.mz = mz / l);
     return out;
-  };
+  }
+  // what a mind points at in the world is kept as its number
+  think.save = () => minds.map((m) => ({ ...m, rng: m.rng.state, gear: m.gear?.id ?? null, camp: m.camp?.id ?? null }));
+  think.load = (s) => s.forEach((o, i) => { const m = minds[i], { rng } = m; Object.assign(m, o, { rng, gear: o.gear === null ? null : world.stands[o.gear], camp: o.camp === null ? null : world.camps[o.camp] }); rng.state = o.rng; });
+  return think;
 }

@@ -14,8 +14,8 @@ export const WALL_H = 2.1;
  * needed: each must have a fair chance alone.
  */
 export const ROLES = {
-  knight: { hp: 100, speed: 1, weapon: "sword", finds: ["sword", "axe", "mace", "shield"] },
-  mage: { hp: 70, speed: 0.92, weapon: "staff", finds: ["ember"] },
+  knight: { hp: 100, speed: 1, weapon: "sword", finds: ["sword", "axe", "mace", "shield"], arts: ["charge", "whirl"] },
+  mage: { hp: 70, speed: 0.92, weapon: "staff", finds: ["ember"], arts: ["blink", "storm"] },
 };
 export const MAGES = (perTeam) => (perTeam >= 6 ? 2 : perTeam >= 2 ? 1 : 0); // on each side, the player among them
 
@@ -58,6 +58,24 @@ export const WEAPONS = {
   maul: { damage: 24, guard: 45, reach: 2.1, arc: 1.5, windup: 22, active: 3, recover: 18, push: 11, lunge: 5, turn: 0.15 },
   ember: { damage: 30, guard: 34, speed: 12, range: 17, size: 0.4, windup: 16, active: 2, recover: 16, push: 18, turn: 0.5, blast: { r: 2.4, damage: 13 } },
 };
+/*
+ * The special attacks: one opens at each level in LEVEL.arts, and each has a clock of its own, `cool` ticks from the
+ * moment it is let go. Called off before that, it costs nothing. While one is under way it stands in for the weapon in
+ * hand, so it is read, guarded and answered like any other blow.
+ *
+ * dash: metres per second straight ahead while it is active. step: gone at once, that many metres the way you are going,
+ * leaving a shove behind. delay: it falls on a marked piece of ground, `r` round, that many ticks later, on whoever
+ * has not left it. A guard held up takes it wherever it comes from.
+ */
+export const ARTS = {
+  charge: { cool: 8 * HZ, damage: 24, guard: 45, reach: 1.35, arc: 2, windup: 6, active: 9, recover: 9, push: 15, dash: 17, turn: 0.12 },
+  whirl: { cool: 20 * HZ, damage: 42, guard: 58, reach: 2.9, arc: 6.2832, windup: 13, active: 6, recover: 15, push: 14, turn: 0.2 },
+  blink: { cool: 9 * HZ, damage: 14, guard: 15, r: 2.4, step: 5.5, push: 16 },
+  storm: { cool: 22 * HZ, damage: 56, guard: 58, range: 13, r: 3.4, delay: 24, windup: 12, active: 2, recover: 12, push: 13, turn: 0.5 },
+};
+export const ARMS = { ...WEAPONS, ...ARTS };
+/** what is behind the blow this unit is making, or would make */
+export const armOf = (k) => ARMS[k.using ?? k.weapon];
 export const BARE_GUARD = 1.3;
 export const GUARD_ARC = { bare: 2.2, shield: 2.9 };
 export const SLOW = { guard: 0.5, windup: 0.55, active: 0.5, recover: 0.7, stagger: 0.25, flinch: 0.4 };
@@ -74,7 +92,7 @@ export const MATCH = { delve: 180 * HZ, ticks: 330 * HZ, countdown: 3 * HZ };
  * which is worth more in all than fighting apart; the rest of the side gets `far`, so nobody is left behind for good. A felled knight is worth
  * most to whoever is below them: a way back, not a way to run off with the match.
  */
-export const LEVEL = { top: 10, might: 0.07, hp: 0.07, heal: 0.4, near: 16, share: 0.7, far: 0.2, need: (level) => 40 + 24 * (level - 1), knight: (theirs, yours) => 15 + 20 * Math.max(0, theirs - yours) };
+export const LEVEL = { top: 10, arts: [3, 7], might: 0.07, hp: 0.07, heal: 0.4, near: 16, share: 0.7, far: 0.2, need: (level) => 40 + 24 * (level - 1), knight: (theirs, yours) => 15 + 20 * Math.max(0, theirs - yours) };
 
 // The raiders. A camp's tier multiplies health, blow and worth.
 export const MOBS = {
@@ -95,12 +113,12 @@ export const TEAMS = [
 /*
  * How bots differ. tell: extra ticks of wind-up, so a person can see a blow coming and answer it. react: ticks before a
  * bot answers yours. gang: how many may press one knight at once; the rest hold off until it is their turn. lead: how
- * much of a target's running a bot mage allows for.
+ * much of a target's running a bot mage allows for. art: how readily they use a special attack that would land.
  */
 export const SKILLS = {
-  easy: { tell: 8, react: 12, block: 0.2, pause: [22, 46], aim: 0.3, gear: 0.4, flank: 0.1, gang: 1, lead: 0 },
-  normal: { tell: 5, react: 8, block: 0.45, pause: [6, 18], aim: 0.14, gear: 0.6, flank: 0.4, gang: 1, lead: 0.5 },
-  hard: { tell: 2, react: 6, block: 0.7, pause: [6, 18], aim: 0.1, gear: 0.65, flank: 0.8, gang: 2, lead: 0.9 },
+  easy: { tell: 8, react: 12, block: 0.2, pause: [22, 46], aim: 0.3, gear: 0.4, flank: 0.1, gang: 1, lead: 0, art: 0.1 },
+  normal: { tell: 5, react: 8, block: 0.45, pause: [6, 18], aim: 0.14, gear: 0.6, flank: 0.4, gang: 1, lead: 0.5, art: 0.35 },
+  hard: { tell: 2, react: 6, block: 0.7, pause: [6, 18], aim: 0.1, gear: 0.65, flank: 0.8, gang: 2, lead: 0.9, art: 0.7 },
 };
 
 // Best first. A device that cannot hold QUALITY_FPS is moved down until it can (js/quality.js).

@@ -8,7 +8,8 @@ you take the shortcut or go back for the shield?*
 | Step in the brief | State |
 | --- | --- |
 | 1. Conventions, 2. one duel, 3. one complete match | built |
-| A larger maze full of raiders, levels, then the face-off (Ivar, 2026-12-23) | built: this checkpoint (v0.4.0) |
+| A larger maze full of raiders, levels, then the face-off (Ivar, 2026-12-23) | built, v0.4.0 |
+| Special attacks at two levels, and playing together (Ivar, 2026-12-24) | built: this checkpoint (v0.5.0) |
 | Roles (Ivar, 2026-12-23: tank, damage, healer) | the mage and the arena's cover are built; next the guardian, then the healer |
 | 4. Gold Rush, Hardcore Labyrinth, free-for-all, 3 to 8 teams, PvE | not started. Generated mazes: built, `maze.js` |
 | 5. Swarm baseline and trace format | only `battleMaze.trace()`; the format is to be settled with Astra |
@@ -19,12 +20,14 @@ you take the shortcut or go back for the shield?*
   validation, paths), `mobs.js` (the raiders), `world.js` (rules), `bots.js`, `match.js` (a world with its bots, and the tape), `trig.js`.
 - `js/render/` only shows it. `paint.js` shaders, `arena.js` stone and light, `knights.js` poses, `scene.js` camera and
   sparks, `chart.js` the map in the corner, `overlay.js` health bars and the rings that show a fight you cannot see.
+- `js/net/` is playing together. `session.js` (the match on several devices), `wire.js` (bytes), `room.js` (who is here), `webrtc.js` and
+  `rendezvous.js` (the connection, from NeonFox), `codes.js` (three pictures), `beat.js` (a clock for a hidden tab). `js/together.js`: its screens.
 - `js/main.js` joins hands, simulation, picture, sound and screens. `js/config.js` holds every tunable number.
 
 ## The maze, the raiders and the swarm (v0.4.0)
 
 Ivar: a bigger maze filled with mobs much weaker than the players, levels on the way, and in the end the other team, with
-Gopher Swarm as the later backend. Nothing is networked yet. What was chosen with it in mind:
+Gopher Swarm as the later backend. What was chosen with it in mind:
 
 - **The maze is one integer.** 37 x 25 cells, point symmetric, the same on every machine. It replaced the hand-drawn map (in
   git at 6ffbf4c). Each visit gets a maze of its own, kept while the page is open, so its roads can be learned.
@@ -51,6 +54,38 @@ arena still 4 and 5. Raiders in sight: p95 6 and 5. Knights near an awake camp: 
 Stand-in at level 1, alone: first camps 24 of 24 as a knight, 22 of 24 as a mage; a captain 7 of 24. 2 v 2 in the arena: Easy 28-4,
 Medium 29-7, Hard 12-32, so Hard is harder than in v0.3 (27-43). No real phone has been measured. Headless frame rates say
 nothing here: with every mesh off, old and new both ran at 15 fps.
+
+## Playing together (v0.5.0)
+
+Ivar asked: one host over WebRTC like the arcade, or more ambitious? The connection is the arcade's; what goes over it is not.
+
+- **Every device plays the whole match, and only hands are sent**: six bytes per player and tick. Raiders and bots cost nothing.
+  The host settles one thing, which hand each player had in each tick, and never waits for anybody.
+- **A guest guesses ahead** with its own hands, so its knight answers at once, and starts again from each settled tick. Hits and
+  defeats are shown only when settled. Your own bolt, blink and mark are shown when you make them.
+- **Every 3 s the host sends a fingerprint of the match.** A guest that differs, or hears nothing for 3 s, is sent the whole state.
+- **A match outlives its host.** Every guest has everything, so each goes on alone with bots. They do not find each other
+  again: handing the host's job over is not built. Nor is joining a match under way.
+- **Different versions refuse each other** in the room, since the same hands would give two different matches.
+- **What it does not do.** Everybody has everything, so a changed copy can see through walls, and each device simulates all. That is
+  right for up to 12 and wrong for a crowd. The swarm (O(K), camps owned by whoever is near) is for that, and would replace `session.js`.
+
+Measured on a made-up network, hands moved by a script, no person: 10 to 30 ms each way, a press is settled after 133 ms; 45 to 80 ms and
+3 % lost, 264 ms; 60 to 220 ms and 15 % lost, 417 ms and 4.9 KB/s to each guest. Your own knight was moved at most 6 cm at p99. Two
+real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerprint ever differed. Never tried: two phones, two networks, the relay.
+
+## Special attacks (v0.5.0)
+
+- **Two each, at level 3 and 7**, so the first comes early in the maze and the second before the gates. The cap stays 10. No choice between
+  abilities yet: that is worth having when these four are known to be good.
+- **The time starts when the blow is let go**, so one called off with guard, or knocked out of your hands, is not lost.
+- **Firefall is the mage's answer to a group.** The mark lies on the ground 0.8 s before it burns, enough to run out of
+  from the middle. A wall between you and the middle of it shelters you, and so does a raised guard. With a mouse it lands where you point, on a
+  touch screen on whoever you face, a little ahead if they run.
+- **Bots use them, and run from a mark.** On Easy they seldom do.
+
+4 v 4 on Medium with bots: 49 defeats a match, 68 % in the arena. The stand-in, 2 v 2: knight Easy 24-4, Medium 24-13, Hard 8-30; mage 11-4,
+12-15, 9-24. Small samples.
 
 ## Decisions worth knowing
 

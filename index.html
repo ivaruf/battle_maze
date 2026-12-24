@@ -35,9 +35,25 @@
         <div class="row"><span class="label" data-i18n="row.role"></span><div class="seg" id="role" role="group" data-i18n-label="row.role"><button type="button" data-v="knight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3 8.500 13.500M5.500 11.500l7 7M8.500 15.500 4 20"/></svg><span data-i18n="knight"></span></button><button type="button" data-v="mage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21 14.500 9.500M17.500 2.500l1.300 3.200 3.200 1.300-3.200 1.300-1.300 3.200-1.300-3.200L13 7l3.200-1.300Z"/></svg><span data-i18n="mage"></span></button></div></div>
         <div class="row"><span class="label" data-i18n="row.size"></span><div class="seg" id="size" role="group" data-i18n-label="row.size"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button></div></div>
         <div class="row"><span class="label" data-i18n="row.skill"></span><div class="seg" id="skill" role="group" data-i18n-label="row.skill"><button type="button" data-v="easy" data-i18n="easy"></button><button type="button" data-v="normal" data-i18n="normal"></button><button type="button" data-v="hard" data-i18n="hard"></button></div></div>
-        <button type="button" id="play" class="primary" data-i18n="play"></button>
+        <div class="pair" id="ways"><button type="button" id="play" class="primary" data-i18n="play"></button><button type="button" id="together" class="ghost" data-i18n="together"></button></div>
         <button type="button" id="quit" class="ghost exit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span class="exit-label">Tilbake til arkaden</span></button>
         <p id="build" hidden></p>
+      </section>
+
+      <section id="room" class="panel" aria-labelledby="room-title" hidden>
+        <h2 id="room-title"></h2>
+        <p id="room-note" role="status"></p>
+        <div id="room-at-pick" class="pair"><button type="button" id="room-host" class="primary" data-i18n="host"></button><button type="button" id="room-join" class="ghost" data-i18n="join"></button></div>
+        <div id="room-at-code" hidden><div class="col"><div id="slots" role="img"><span></span><span></span><span></span></div><div class="pair"><button type="button" id="room-clear" class="ghost" data-i18n="clear"></button><button type="button" id="room-enter" class="primary" data-i18n="join"></button></div></div><div id="keys"></div></div>
+        <div id="room-at-room" hidden>
+          <div class="col"><div id="room-code"><div id="room-icons" aria-hidden="true"></div><p id="room-words"></p></div>
+          <div class="row"><span class="label" data-i18n="row.size"></span><div class="seg" id="room-size" role="group" data-i18n-label="row.size"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button></div></div>
+          <div class="row"><span class="label" data-i18n="row.skill"></span><div class="seg" id="room-skill" role="group" data-i18n-label="row.skill"><button type="button" data-v="easy" data-i18n="easy"></button><button type="button" data-v="normal" data-i18n="normal"></button><button type="button" data-v="hard" data-i18n="hard"></button></div></div></div>
+          <div class="col"><div id="sides"><ul id="side0" class="chevron" data-i18n-label="team.cyan"></ul><ul id="side1" class="disc" data-i18n-label="team.coral"></ul></div>
+          <div class="row"><span class="label" data-i18n="row.role"></span><div class="seg" id="room-role" role="group" data-i18n-label="row.role"><button type="button" data-v="knight" data-i18n="knight"></button><button type="button" data-v="mage" data-i18n="mage"></button></div></div>
+          <div class="pair"><button type="button" id="room-side" class="ghost" data-i18n="room.side"></button><button type="button" id="room-start" class="primary" data-i18n="start"></button></div></div>
+        </div>
+        <button type="button" id="room-back" class="ghost" data-i18n="back"></button>
       </section>
 
       <div id="corner">
@@ -56,6 +72,7 @@
       <div id="call" hidden><p id="call-top"></p><p id="call-big"></p><p id="call-tip"></p></div>
       <button type="button" id="take" hidden><kbd>E</kbd><span></span></button>
 
+      <div id="arts" hidden><button type="button" id="art1"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><i></i><b></b><kbd>Q</kbd></button><button type="button" id="art2"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><i></i><b></b><kbd>R</kbd></button></div>
       <div id="touch" hidden>
         <div id="stick" hidden><i></i></div>
         <button type="button" id="guard" data-i18n-label="guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 5.5v6c0 4.6 3.1 7.8 7.5 9.5 4.4-1.7 7.5-4.9 7.5-9.5v-6Z"/></svg></button>

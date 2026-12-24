@@ -2,15 +2,16 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
-// v0.4.0  A maze four times the size, grown from a seed and full of raiders; levels; the arena opens after three minutes.
-const VERSION = "v0.4.0";
-const MEDIA_VERSION = "m4";
+// v0.5.0  Special attacks at levels 3 and 7, and matches with other people on their own screens.
+const VERSION = "v0.5.0";
+const MEDIA_VERSION = "m5";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
 const HEAVY = /\/(audio|vendor)\//; // fetched when first used, kept across releases
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/style.css",
-  "./js/audio.js", "./js/config.js", "./js/i18n.js", "./js/input.js", "./js/intro.js", "./js/main.js", "./js/quality.js", "./js/screen.js", "./js/touch-guard.js", "./js/update.js",
+  "./js/audio.js", "./js/config.js", "./js/i18n.js", "./js/input.js", "./js/intro.js", "./js/main.js", "./js/quality.js", "./js/screen.js", "./js/together.js", "./js/touch-guard.js", "./js/update.js",
+  "./js/net/beat.js", "./js/net/codes.js", "./js/net/rendezvous.js", "./js/net/room.js", "./js/net/session.js", "./js/net/webrtc.js", "./js/net/wire.js",
   "./js/render/arena.js", "./js/render/chart.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js", "./js/render/sight.js",
   "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/maze.js", "./js/sim/mobs.js", "./js/sim/rng.js", "./js/sim/sight.js", "./js/sim/trig.js", "./js/sim/world.js",
   "./icons/favicon-32.png", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png",

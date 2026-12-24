@@ -13,7 +13,7 @@ import { createRng } from "../sim/rng.js";
 const CHUNK = 28, CAP = 0.26, OUT = 0.07, TAU = Math.PI * 2;
 
 export function createArena(scene, paint, map) {
-  const chunks = new Map(), rng = createRng(77), { w, h } = map; let stone, trim;
+  const old = new Set([...scene.meshes, ...scene.textures]), chunks = new Map(), rng = createRng(77), { w, h } = map; let stone, trim;
   /** what is built from here on belongs to the square round this point */
   const site = (x, z) => { const k = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`; if (!chunks.has(k)) chunks.set(k, { stone: new Geo(), trim: new Geo() }); ({ stone, trim } = chunks.get(k)); };
   const near = (x, z) => Math.hypot(x, z) < map.r + map.th - 0.15; // tiles swallowed by the ring
@@ -129,7 +129,7 @@ export function createArena(scene, paint, map) {
   paint.floor.setTexture("baked", bakeLight(scene, map)); paint.floor.setTexture("sunmap", paintSun(scene));
   const sight = createSight(scene, map); for (const m of [paint.floor, paint.stone, paint.solid]) m.setTexture("sight", sight.tex), m.setVector2("half_", half);
   /** what the local knight can see, laid over stone and floor; without one, everything */
-  return { look(hero, shut, dt) {
+  return { made: [...scene.meshes, ...scene.textures].filter((x) => !old.has(x)), look(hero, shut, dt) {
     if (hero) sight.cast(hero.x, hero.z);
     sunk = shut ? 0 : Math.min(1, sunk + dt / 1.6); bars.position.y = -(H + 0.8) * sunk * sunk; bars.isVisible = sunk < 1;
   } };

@@ -60,5 +60,7 @@ export function createCamps(w, seed) {
     if (m.state === "none" && m.wait <= 0 && aimed && busy < CAMP.gang && d < (W.speed ? 11 : W.reach + KNIGHT.r * 0.6)) { out.attack = true; m.wait = W.windup + W.recover + c.rng.int(...MOBS[m.kind].pause); }
     return out;
   }
-  return { rouse, think };
+  const save = () => w.camps.map((c) => [c.awake, c.empty, c.rng.state]);
+  const load = (s) => w.camps.forEach((c, i) => ([c.awake, c.empty, c.rng.state] = s[i]));
+  return { rouse, think, save, load };
 }
