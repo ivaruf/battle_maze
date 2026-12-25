@@ -90,6 +90,8 @@ Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay k
   `design/graphics/`): dark metal, cut lines, a struck gold rim. Each thing is modelled and lit in Blender
   (`tools/art/models.py`) and cut by `tools/art/paint.py` into `art/ui/`. Every attack keeps a colour of its own in the
   middle of its medal, so the hand still learns fire from ice.
+- **The letters are the game's own** (`fonts/`: Alegreya, and Cinzel for headings; open licence, served from here). A device's
+  own serif is up to a fifth wider, and pushed words to the edge of their buttons on a phone (Ivar, 2026-12-25).
 - **The warning** is nearly solid and fills outwards from the opponent; full is when the blow falls. A seal of runes lies over it
   as lines alone, so red stays red. Your own side's marks are seals with a dark ground.
 - Checked in `sim-smoke teams` (40 mazes for each count, matches replayed to the same end) and `net-smoke sides`. Bot matches

@@ -2,7 +2,7 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
-// v0.11.0 Buttons, menus and signs are engravings now, in dark metal and gold.
+// v0.11.0 Buttons, menus and signs are engravings now, in dark metal and gold, with letters of the game's own.
 // v0.10.1 A spell falls where you tap, and a sword goes where you point, on sharp screens too.
 // v0.10.0 A larger training ground with two machines to guard against, one that cuts and one that casts.
 // v0.9.1  On touch a placed spell no longer seeks out the nearest enemy, and the thumb has further to go: finer aim.
@@ -27,6 +27,7 @@ const ASSETS = [
   "./js/render/arena.js", "./js/render/chart.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js", "./js/render/sight.js", "./js/render/spells.js",
   "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/maze.js", "./js/sim/mobs.js", "./js/sim/rng.js", "./js/sim/sight.js", "./js/sim/trig.js", "./js/sim/world.js", "./js/sim/yard.js",
   "./art/ui/axe-bare.webp", "./art/ui/axe.webp", "./art/ui/blink.webp", "./art/ui/brace.webp", "./art/ui/cancel.webp", "./art/ui/charge.webp", "./art/ui/ember-bare.webp", "./art/ui/ember.webp", "./art/ui/fan.webp", "./art/ui/frost.webp", "./art/ui/gold.webp", "./art/ui/ice-bare.webp", "./art/ui/ice.webp", "./art/ui/leap.webp", "./art/ui/mace-bare.webp", "./art/ui/mace.webp", "./art/ui/meteor.webp", "./art/ui/none.webp", "./art/ui/panel.webp", "./art/ui/plate.webp", "./art/ui/quake.webp", "./art/ui/shield-bare.webp", "./art/ui/shield.webp", "./art/ui/staff-bare.webp", "./art/ui/staff.webp", "./art/ui/storm.webp", "./art/ui/sword-bare.webp", "./art/ui/sword.webp", "./art/ui/whirl.webp",
+  "./fonts/alegreya.woff2", "./fonts/alegreya-italic.woff2", "./fonts/cinzel.woff2",
   "./icons/favicon-32.png", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png",
 ];
 
