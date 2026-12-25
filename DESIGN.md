@@ -86,7 +86,10 @@ Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay k
   score strip and floor. Red is kept for the ground an opponent is about to strike.
 - **Gold means growth, steel means guard** (v0.8.1). A new level is a shaft of gold, a ring over the floor and a bell; everyone who sees you
   sees the light, only you hear it. The guard bar is steel with a shield and notches, so it is never taken for experience.
-- **Icons are painted, each attack with a button colour of its own** (`HUE`), so the hand learns fire from ice.
+- **Buttons, menus and signs are engravings** (Ivar chose this over oil and ink, 2026-12-25; the three are in
+  `design/graphics/`): dark metal, cut lines, a struck gold rim. Each thing is modelled and lit in Blender
+  (`tools/art/models.py`) and cut by `tools/art/paint.py` into `art/ui/`. Every attack keeps a colour of its own in the
+  middle of its medal, so the hand still learns fire from ice.
 - **The warning** is nearly solid and fills outwards from the opponent; full is when the blow falls. A seal of runes lies over it
   as lines alone, so red stays red. Your own side's marks are seals with a dark ground.
 - Checked in `sim-smoke teams` (40 mazes for each count, matches replayed to the same end) and `net-smoke sides`. Bot matches

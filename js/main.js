@@ -10,7 +10,7 @@
  * told as it is alone, `guess` is this device's own blows, shown at once. Nothing stops such a match: not a menu, not a hidden tab.
  */
 import { DT, HZ, TEAMS, SIZES, KNIGHT, WEAPONS, ARMS, ARTS, ROLES, LEVEL, MOBS, MATCH, fits } from "./config.js";
-import { pic, mark, HUE } from "./icons.js";
+import { pic, sign, mark, preload } from "./icons.js";
 import { t, getLang, setLang, paintStatic } from "./i18n.js";
 import { createMatch, theMap } from "./sim/match.js";
 import { afresh } from "./sim/yard.js";
@@ -127,8 +127,8 @@ function boards() { const T = TEAMS.slice(0, teams), mine = me().team; $("scores
 const paintScores = () => document.querySelectorAll("#scores .side b").forEach((b, i) => (b.textContent = match.world.score[i]));
 const tip = () => t(`tip.${input.fingers ? "touch" : "keys"}${me()?.role === "mage" ? ".mage" : ""}`);
 /** a button in the colour and with the picture of what it does */
-function dress(b, name) { b.querySelector(".at").innerHTML = pic(name); b.style.setProperty("--a", HUE[name][0]); b.style.setProperty("--b", HUE[name][1]); }
-function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span>${pic(k)}${t(k)}</span>`; const mage = m.role === "mage", b = $("attack"); dress(b, m.weapon); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
+function dress(b, name) { b.querySelector(".at").innerHTML = pic(name); }
+function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span>${sign(k)}${t(k)}</span>`; const mage = m.role === "mage", b = $("attack"); dress(b, m.weapon); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
 const arts = [$("art1"), $("art2"), $("art3")].map((b) => ({ b, num: b.querySelector("b"), was: "" }));
 let shown = false; // how to place a spell has been told, once a visit
 /** the special attacks: from which level, not chosen yet, how long until the next, ready, or the way out of placing one */
@@ -232,4 +232,4 @@ function frame(now) {
 // frames stop in a hidden tab, and the others would be left standing: a worker keeps the beat meanwhile
 try { new Worker(new URL("./net/beat.js", import.meta.url)).onmessage = () => { if (!document.hidden || !net) return; const now = performance.now(); advance(Math.min(0.15, (now - before) / 1000), 1); before = now; if (endAt > 0) (endAt = 0), finish(); }; } catch { /* then a hidden host is a host who is gone */ }
 window.battleMaze = { trace: () => JSON.stringify({ build: "battle_maze", map: map.name, options: match.options, intents: match.log, events: record }), get world() { return match.world; }, get net() { return net?.session ?? null; }, scene };
-for (const e of document.querySelectorAll("[data-pic]")) e.innerHTML = pic(e.dataset.pic); paintStatic(); title(); requestAnimationFrame(frame);
+for (const e of document.querySelectorAll("[data-pic]")) e.innerHTML = (e.closest("#touch") ? pic : sign)(e.dataset.pic); preload(); paintStatic(); title(); requestAnimationFrame(frame);

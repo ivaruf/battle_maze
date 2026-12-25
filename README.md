@@ -50,6 +50,7 @@ No build step. Serve the hub over HTTP and open `/battle_maze/`. Babylon.js come
   your intentions tick by tick, confirmed events). Nothing leaves the device.
 - Alone, the game talks to nobody. Playing together uses a public matchmaker (PeerJS), which sees the room code and connection details, and
   Cloudflare's relay where two networks cannot reach each other, which sees IP addresses and amounts, never the game. Players see each other's addresses.
+- `Blender -b --python tools/art/models.py -- <tmp>` and then `python3 tools/art/paint.py <tmp> art/ui game` make the buttons and panels.
 - `python3 tools/make-icons.py` draws the icons; `node tools/audio/eleven.mjs` makes missing sounds (costs credits).
 
 How it is put together, and why: [DESIGN.md](DESIGN.md).

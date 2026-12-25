@@ -49,7 +49,7 @@
     c.style.cssText = "position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:none;--u:calc(100vmin/19);background:" +
       "linear-gradient(rgba(3,14,22,.3) 0 2px,transparent 2px) 50% 50%/100% calc(var(--u)*1.6)," +
       "linear-gradient(90deg,rgba(3,14,22,.3) 0 2px,transparent 2px 50%) 0 0/calc(var(--u)*3.2) calc(var(--u)*3.2)," +
-      "radial-gradient(circle at 50% 50%,#1d5266,#0f3042 45%,#061722 85%)";
+      "radial-gradient(circle at 50% 50%,#2a313b,#161b21 45%,#07090c 85%)";
     maze = el(c, "left:50%;top:50%;width:0;height:0");
     for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 1.12, "#04121b", 0.14, 0.2));
     for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 0.86, "#d9952e", 0, 0));

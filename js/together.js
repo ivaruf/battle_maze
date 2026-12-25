@@ -7,7 +7,7 @@ import { SYMBOLS, CODE_LENGTH, codeIcons } from "./net/codes.js";
 import { createRoom } from "./net/room.js";
 import { esc } from "./names.js";
 import { TEAMS, fits } from "./config.js";
-import { pic, mark } from "./icons.js";
+import { sign, mark } from "./icons.js";
 
 const $ = (id) => document.getElementById(id), show = (id, yes) => ($(id).hidden = !yes);
 
@@ -34,7 +34,7 @@ export function createTogether({ pick, set, maze, on }) {
     if (step !== "room") return;
     if (room.maze && room.state === "in") on.maze(room.maze, room.teams); $("room-icons").innerHTML = codeIcons(room.code).map((c) => `<span>${c}</span>`).join(""); $("room-words").textContent = room.code && room.code.split("-").map(sym).join(" · ");
     const at = document.activeElement?.dataset?.side; $("sides").className = room.teams > 3 ? "many" : ""; $("sides").style.setProperty("--n", room.teams === 6 ? 3 : Math.min(4, room.teams)); // a side is a button: tap it to join it
-    $("sides").innerHTML = TEAMS.slice(0, room.teams).map((x) => `<button type="button" data-side="${x.id}" style="--c:${x.css}" aria-pressed="${mine()?.side === x.id}"><b>${mark(x.shape)}<span>${t(x.key)}</span></b>${room.players.filter((p) => p.side === x.id).map((p) => `<span class="who${p.id === room.me ? " me" : ""}">${pic(p.role === "mage" ? "staff" : "sword")}<span>${esc(p.name)}</span></span>`).join("") || `<span class="none">${t(room.teams > 2 ? "room.few" : "room.bots")}</span>`}</button>`).join(""); if (at) $("sides").children[at]?.focus({ preventScroll: true });
+    $("sides").innerHTML = TEAMS.slice(0, room.teams).map((x) => `<button type="button" data-side="${x.id}" style="--c:${x.css}" aria-pressed="${mine()?.side === x.id}"><b>${mark(x.shape)}<span>${t(x.key)}</span></b>${room.players.filter((p) => p.side === x.id).map((p) => `<span class="who${p.id === room.me ? " me" : ""}">${sign(p.role === "mage" ? "staff" : "sword")}<span>${esc(p.name)}</span></span>`).join("") || `<span class="none">${t(room.teams > 2 ? "room.few" : "room.bots")}</span>`}</button>`).join(""); if (at) $("sides").children[at]?.focus({ preventScroll: true });
     pressed("room-role", mine()?.role ?? pick.role); pressed("room-teams", room.teams, !room.host); pressed("room-size", room.size, !room.host); if (room.host) for (const b of $("room-size").children) b.disabled = !fits(room.teams, +b.dataset.v); pressed("room-skill", room.skill, !room.host); show("room-start", room.host); $("room-start").disabled = busy || room.playing;
   }
   document.addEventListener("arcade:lang", paint);

@@ -32,7 +32,7 @@ def palette():
         steel=mat("steel", (0.86, 0.89, 0.93), 1, 0.30, 0.12, 9, (0.46, 0.50, 0.56), stretch=(5, 5, 0.6)), iron=mat("iron", (0.20, 0.21, 0.23), 1, 0.48, 0.55, 5, (0.10, 0.075, 0.06)),
         brass=mat("brass", (0.72, 0.44, 0.13), 1, 0.33, 0.28, 6, (0.30, 0.16, 0.05)), leather=mat("leather", (0.20, 0.085, 0.045), 0, 0.6, 0.5, 14, (0.07, 0.03, 0.02)),
         wood=mat("wood", (0.30, 0.155, 0.07), 0, 0.62, 0.6, 7, (0.10, 0.048, 0.022), stretch=(6, 6, 0.7)), plank=mat("plank", (0.27, 0.14, 0.065), 0, 0.6, 0.75, 5, (0.075, 0.036, 0.018), stretch=(0.55, 5, 5)), teal=mat("teal", (0.03, 0.24, 0.30), 0.15, 0.42, 0.3, 7, (0.015, 0.09, 0.13)), red=mat("red", (0.42, 0.045, 0.025), 0.1, 0.45, 0.3, 7, (0.14, 0.015, 0.012)),
-        stone=mat("stone", (0.30, 0.25, 0.20), 0, 0.85, 0.9, 4, (0.12, 0.10, 0.09)), cloth=mat("cloth", (0.17, 0.08, 0.34), 0, 0.85, 0.35, 16, (0.05, 0.022, 0.12)), black=mat("black", (0.004, 0.003, 0.008), 0, 1, 0),
+        stone=mat("stone", (0.30, 0.25, 0.20), 0, 0.85, 0.9, 4, (0.12, 0.10, 0.09)), ashlar=mat("ashlar", (0.66, 0.62, 0.55), 0, 0.8, 0.5, 4, (0.36, 0.33, 0.29)), cloth=mat("cloth", (0.17, 0.08, 0.34), 0, 0.85, 0.35, 16, (0.05, 0.022, 0.12)), black=mat("black", (0.004, 0.003, 0.008), 0, 1, 0),
         crystal=mat("crystal", (0.02, 0.42, 0.66), 0.1, 0.12, 0.12, 3, (0.003, 0.07, 0.22), glow=(0.0, 0.30, 0.62), power=0.35), ice=mat("ice", (0.40, 0.72, 0.92), 0.05, 0.16, 0.5, 3, (0.012, 0.10, 0.32), glow=(0.0, 0.12, 0.35), power=0.2, glass=0.2),
         lava=mat("lava", (0.075, 0.05, 0.045), 0, 0.8, 1, 3.2, (0.03, 0.02, 0.02), glow=(1, 0.16, 0.01), power=5, cracks=1.7), eyes=mat("eyes", (0.8, 0.6, 1), 0, 0.5, 0, glow=(0.72, 0.42, 1), power=9), ember=mat("glow", (1, 0.4, 0.1), 0, 1, 0, glow=(1, 0.16, 0.01), power=2.2))
 
@@ -100,6 +100,53 @@ def slabs(M):
     for ring, (r, n, up) in enumerate([(0.55, 6, 0.95), (1.15, 10, 0.55), (1.85, 14, 0.22)]):
         for i in range(n): a = i / n * math.tau + rnd.random() * 0.25 + ring; w = r * math.tau / n * (0.80 + rnd.random() * 0.16); o = box("slab", 0, 0, 0, w, 0.52 + rnd.random() * 0.1, 0.26, M["stone"], bevel=0.05); o.location = (math.sin(a) * r, math.cos(a) * r, up * 0.22 - 0.12 + rnd.random() * 0.09); o.rotation_euler = Vector((0, 0, 1)).rotation_difference(Vector((math.sin(a) * -up * 0.7, math.cos(a) * -up * 0.7, 1))).to_euler(); o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector((-math.sin(a) * up * 0.7, -math.cos(a) * up * 0.7, 1)).normalized()) @ __import__("mathutils").Quaternion((0, 0, 1), -a); parts.append(o)
     parts.append(lathe("heat", [(0.01, -0.05), (2.3, -0.06)], M["ember"], 40, caps=False)); return parts
+def axe(M): # a bearded two-hander: the edge runs from a horn above to a beard below
+    edge = lambda v: (1.32 - 0.30 * v * v + 0.10 * v, 1.22 * v - 0.10); root = lambda v: (0.13, 0.34 * v); nu, nv = 14, 28; V = []
+    for side in (-1, 1):
+        for j in range(nv + 1):
+            for i in range(nu + 1): v, u = j / nv * 2 - 1, i / nu; (ex, ez), (rx, rz) = edge(v), root(v); V.append((rx + (ex - rx) * u, side * (0.15 * (1 - u) ** 0.8 * (1 if u < 0.8 else 0.75) + 0.004), rz + (ez - rz) * u ** 1.75))
+    k, F = (nv + 1) * (nu + 1), []
+    for j in range(nv):
+        for i in range(nu): q = [j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i]; F += [tuple(q), tuple(k + p for p in q[::-1])]
+    for j in range(nv): a, b = j * (nu + 1) + nu, (j + 1) * (nu + 1) + nu; F.append((a, k + a, k + b, b))
+    for j in (0, nv): F += [(j * (nu + 1) + i, j * (nu + 1) + i + 1, k + j * (nu + 1) + i + 1, k + j * (nu + 1) + i) for i in range(nu)]
+    head = obj("head", V, F, M["steel"]); cut = tube("cut", [(edge(v)[0] * 0.80 + 0.02, -0.075, edge(v)[1] * 0.70 - 0.02) for v in (i / 16 * 1.7 - 0.85 for i in range(17))], 0.022, M["brass"])
+    spike = loft("spike", [[(-0.10, y * 0.13, z * 0.22) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(-0.42, y * 0.08, z * 0.13 - 0.02) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(-0.86, y * 0.006, z * 0.006 - 0.12) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]], M["steel"], bevel=0.01)
+    shaft = lathe("shaft", [(0.10, -3.0), (0.125, -2.9), (0.115, -1.2), (0.12, 0.5)], M["wood"], 24, fold=lambda a, z: 1 + 0.10 * abs(math.cos(a))); wrap = tube("wrap", [(math.sin(i * 0.5) * 0.135, math.cos(i * 0.5) * 0.135, -2.75 + i * 0.0115) for i in range(100)], 0.03, M["leather"])
+    return [head, cut, spike, shaft, wrap, box("socket", 0, 0, 0, 0.36, 0.36, 0.78, M["iron"], bevel=0.06), lathe("cap", [(0.15, 0.42), (0.17, 0.52), (0.10, 0.64), (0.01, 0.70)], M["brass"], 24), *[ball(0, -0.19, z, 0.05, M["brass"]) for z in (-0.24, 0.24)]]
+def mace(M): # seven flanges round an iron heart
+    P = [(0.10, -0.62), (0.40, -0.40), (0.72, -0.02), (0.60, 0.18), (0.40, 0.46), (0.10, 0.60)]; parts = []
+    for i in range(7):
+        a = i / 7 * math.tau + 0.25; s, c = math.sin(a), math.cos(a); at = lambda r, z, d: (s * r + c * d, c * r - s * d, z); n = len(P)
+        parts.append(obj("flange", [at(r, z, d * (0.085 if r < 0.5 else 0.05)) for d in (-1, 1) for r, z in P], [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(j, (j + 1) % n, n + (j + 1) % n, n + j) for j in range(n)], M["steel"], bevel=0.022))
+    return parts + [lathe("heart", [(0.13, -0.72), (0.27, -0.60), (0.30, 0), (0.24, 0.52), (0.13, 0.66)], M["iron"], 32), lathe("tip", [(0.15, 0.62), (0.20, 0.70), (0.11, 0.84), (0.01, 1.02)], M["brass"], 28), lathe("shaft", [(0.105, -3.0), (0.12, -1.8), (0.105, -0.7)], M["iron"], 20), lathe("collar", [(0.13, -0.92), (0.20, -0.86), (0.20, -0.76), (0.13, -0.70)], M["brass"], 28),
+        lathe("grip", [(0.135, -2.9), (0.15, -2.4), (0.135, -1.8)], M["leather"], 24), tube("wrap", [(math.sin(i * 0.5) * 0.15, math.cos(i * 0.5) * 0.15, -2.85 + i * 0.0105) for i in range(100)], 0.03, M["leather"]), lathe("stop", [(0.14, -1.80), (0.21, -1.74), (0.14, -1.66)], M["brass"], 28), ball(0, 0, -3.02, 0.19, M["brass"])]
+def crook(M, what): # the other two staffs: the same shaft, with something else held at the top
+    parts = [o for o in staff(M) if not o.name.startswith(("stone", "claw"))]; bpy.data.objects.remove(bpy.data.objects["stone"]); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith("claw")]
+    if what == "ember": # an iron fire basket
+        parts += [tube("bar", [(math.sin(a) * r, math.cos(a) * r, z) for r, z in ((0.16, -0.42), (0.44, -0.20), (0.55, 0.12), (0.50, 0.42), (0.60, 0.62))], 0.055, M["iron"]) for a in (i / 7 * math.tau + 0.2 for i in range(7))] + [tube("hoop", [(math.sin(i / 40 * math.tau) * r, math.cos(i / 40 * math.tau) * r, z) for i in range(40)], 0.05, M["iron"], closed=True) for r, z in ((0.55, 0.10), (0.51, 0.40))]
+        coal = rock(M, 0.42, 4)[0]; coal.location = (0, 0, 0.12); parts.append(coal)
+    else:
+        for i, (lean, turn, size, long) in enumerate([(0, 0, 0.27, 1.75), (0.5, 1.5, 0.18, 1.15), (0.5, -1.5, 0.18, 1.2), (0.45, 0.1, 0.17, 0.95), (0.95, 1.6, 0.13, 0.85), (0.95, -1.6, 0.13, 0.8)]):
+            R = lambda r, z, j=0: [(math.sin(a / 6 * math.tau + i) * r + j, math.cos(a / 6 * math.tau + i) * r, z) for a in range(6)]; o = loft("spike", [R(size * 0.6, 0), R(size, long * 0.45), R(size * 0.8, long * 0.7), R(0.01, long, size * 0.2)], M["ice"], bevel=0.012); o.location = (0, 0, -0.45); o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector((math.sin(turn) * math.sin(lean), -math.cos(turn) * math.sin(lean) * 0.8, math.cos(lean)))); parts.append(o)
+    return parts
+def tower(M): # stones laid in courses, and a crown of teeth: this one does not move
+    rnd, parts = random.Random(8), [lathe("core", [(0.80, -1.5), (0.70, 0.8), (0.95, 0.85), (0.95, 1.1)], M["black"], 40)]
+    def stone(a, r, z, w, d, h): o = box("block", 0, 0, 0, w, d, h, M["ashlar"], bevel=0.06); o.location = (math.sin(a) * r, -math.cos(a) * r, z); o.rotation_euler = (rnd.random() * 0.05, 0, a); parts.append(o)
+    for j in range(5):
+        for i in range(8): r = 0.90 + (0.12 if j == 0 else 0); stone((i + 0.5 * (j % 2)) / 8 * math.tau, r + rnd.random() * 0.03, -1.30 + j * 0.44, r * math.tau / 8 * 0.97, 0.34, 0.425)
+    for i in range(10): stone(i / 10 * math.tau, 1.12, 0.90, 1.12 * math.tau / 10 * 0.98, 0.36, 0.36)
+    for i in range(6): stone(i / 6 * math.tau, 1.12, 1.32, 0.66, 0.34, 0.48)
+    return parts
+def spires(M): # the ground coming up through its own floor
+    rnd, parts = random.Random(11), []
+    for i, (x, y, lean, size, long) in enumerate([(0.05, 0.1, 0.06, 0.62, 2.75), (-0.80, 0.0, -0.30, 0.46, 1.95), (0.85, 0.0, 0.34, 0.48, 1.85), (-0.38, -0.55, -0.16, 0.34, 1.25), (0.42, -0.6, 0.20, 0.36, 1.15), (-1.35, -0.1, -0.62, 0.30, 1.2), (1.40, -0.1, 0.65, 0.30, 1.1)]):
+        R = lambda r, z, j=0: [(math.sin(a / 6 * math.tau + i) * r * (0.80 + 0.45 * rnd.random()) + j, math.cos(a / 6 * math.tau + i) * r * (0.8 + 0.4 * rnd.random()), z * (0.94 + 0.12 * rnd.random())) for a in range(6)]; o = loft("spire", [R(size, -0.3), R(size * 0.85, long * 0.3), R(size * 0.52, long * 0.66, 0.05), R(0.02, long, -0.05)], M["ashlar"], bevel=0.03); o.location = (x, y, 0); o.rotation_euler = (0, lean, 0); parts.append(o)
+    return parts
+def star(M): # the seal over an attack not chosen yet
+    V, F = [(0, -0.42, 0)], []
+    for i in range(16): a = i / 16 * math.tau; r = (1.75 if i % 4 == 0 else 1.20) if i % 2 == 0 else 0.62; V.append((math.sin(a) * r, 0, math.cos(a) * r))
+    F = [(0, i + 1, (i + 1) % 16 + 1) for i in range(16)]; return [obj("star", V, F, M["brass"]), tube("hoop", [(math.sin(i / 60 * math.tau) * 0.82, -0.02, math.cos(i / 60 * math.tau) * 0.82) for i in range(60)], 0.05, M["iron"], closed=True), ball(0, -0.40, 0, 0.17, M["steel"])]
 def ring(M, inner="brass"): # the frame round a button: a hammered band with rivets
     parts = [lathe("band", [(1.0, -0.10), (1.03, 0.05), (1.10, 0.13), (1.21, 0.13), (1.28, 0.05), (1.30, -0.10), (1.0, -0.10)], M["iron"], 120, caps=False, fold=lambda a, z: 1 + 0.006 * math.sin(a * 23) + 0.005 * math.sin(a * 41 + 1)), tube("lip", [(math.sin(i / 90 * math.tau) * 1.005, math.cos(i / 90 * math.tau) * 1.005, 0.08) for i in range(90)], 0.042, M[inner], closed=True)]
     parts += [ball(math.sin(a) * 1.155, math.cos(a) * 1.155, 0.12, 0.058, M[inner], 1, 1, 0.8) for a in (i / 8 * math.tau + math.tau / 16 for i in range(8))]; return parts
@@ -121,6 +168,14 @@ def scene(name, M):
     if name == "whirl": group(sword(M, 2.6), (-0.55, 0, -0.50), (r(8), r(47), r(-26)), 1.06)
     if name == "leap": group(sword(M, 2.5), (0, 0, 0.92), (r(180), 0, r(180)), 0.98); group(slabs(M), (0, 0, -1.42), (r(26), 0, 0), 0.98)
     if name == "staff": group(staff(M), (0.30, 0, 0.22), (r(6), r(26), 0), 1.18)
+    if name == "axe": group(axe(M), (0.16, 0, 0.60), (r(4), r(30), r(-10)), 1.12)
+    if name == "mace": group(mace(M), (0.50, 0, 0.72), (r(8), r(36), 0), 1.18)
+    if name in ("ember", "ice"): group(crook(M, name), (0.26, 0, 0.12 if name == "ember" else 0.06), (r(6), r(26), 0), 1.18)
+    if name == "brace": group(tower(M), (0, 0, 0.10), (r(12), 0, r(-8)), 0.98)
+    if name == "quake": group(slabs(M), (0, 0, -1.30), (r(24), 0, 0), 0.92); group(spires(M), (0, 0, -1.30), (r(4), 0, 0), 0.98)
+    if name == "none": group(star(M), (0, 0, 0), (0, 0, 0), 0.88)
+    if name == "fan":
+        for i in range(5): a = (i - 2) * 0.60; group(rock(M, 0.29 if i != 2 else 0.36, i + 5), (math.sin(a) * 1.62, 0, -1.25 + math.cos(a) * 2.15), (i, 0.3, 0))
     if name == "blink": group(figure(M), (0.38, 0, -0.78), (r(4), r(7), r(-22)), 1.42)
     if name == "cancel": group([box("bar", 0, 0, 0, 0.52, 0.34, 3.1, M["steel"], bevel=0.09), box("bar2", 0, -0.02, 0, 3.1, 0.34, 0.52, M["steel"], bevel=0.09), lathe("nail", [(0.30, 0), (0.28, 0.08), (0.12, 0.2), (0.01, 0.22)], M["iron"])], (0, 0, 0), (0, r(45), 0), 0.95); n = bpy.data.objects["nail"]; n.rotation_euler = (math.pi / 2, 0, 0); n.location = (0, -0.17, 0)
     if name == "frost": group(ice(M), (0, 0, -1.5), (r(-4), 0, 0), 1.08)
@@ -149,4 +204,4 @@ def shoot(name):
     S.render.filepath = f"{OUT}/{name}.png"; bpy.ops.render.render(write_still=True)
     n = bpy.data.materials.new("normals"); n.use_nodes = True; T, K = n.node_tree.nodes, n.node_tree.links; T.clear(); geo, mul, em, o = T.new("ShaderNodeNewGeometry"), T.new("ShaderNodeVectorMath"), T.new("ShaderNodeEmission"), T.new("ShaderNodeOutputMaterial"); mul.operation = "MULTIPLY_ADD"; mul.inputs[1].default_value = mul.inputs[2].default_value = (0.5,) * 3; K.new(geo.outputs["Normal"], mul.inputs[0]); K.new(mul.outputs[0], em.inputs[0]); K.new(em.outputs[0], o.inputs[0])
     S.view_layers[0].material_override = n; S.cycles.samples = 16; S.cycles.use_denoising = False; S.view_settings.look = "None"; S.view_settings.view_transform = "Raw"; S.render.filepath = f"{OUT}/{name}-n.png"; bpy.ops.render.render(write_still=True)
-for name in ONLY or ["sword", "shield", "charge", "whirl", "leap", "staff", "blink", "frost", "storm", "meteor", "cancel", "ring", "panel", "plate", "gold"]: shoot(name)
+for name in ONLY or ["sword", "shield", "charge", "whirl", "leap", "staff", "blink", "frost", "storm", "meteor", "axe", "mace", "ember", "ice", "brace", "quake", "fan", "none", "cancel", "ring", "panel", "plate", "gold"]: shoot(name)

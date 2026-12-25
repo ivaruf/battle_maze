@@ -1,14 +1,15 @@
 """
 paint.py: three hands painting over what models.py has modelled. Same thing, same light, same place; only the hand differs.
 
-  python3 tools/art/paint.py <models> <outdir>
+  python3 tools/art/paint.py <models> art/ui game     the pictures the game uses: the engraving, chosen on 2026-12-25
+  python3 tools/art/paint.py <models> <outdir>        all three, for the test page (design/graphics)
 
   oil    thick paint on a dark ground: brush strokes that follow the form, a frame of hammered iron
   ink    pen and watercolour on parchment: contours, hatching in the shadows, washes that stop short of the line
   plate  an engraving on dark metal: lines that swell with the shade, touched up with one colour and gold
 """
 import sys, os, numpy as np, cv2
-SRC, OUT = sys.argv[1:3]; N = 640; SAVE = 256; os.makedirs(OUT, exist_ok=True); cv2.setNumThreads(2); np.seterr(all="ignore")
+SRC, OUT, *STYLES = sys.argv[1:]; STYLES = STYLES or ["oil", "ink", "plate"]; N = 640; SAVE = 256; os.makedirs(OUT, exist_ok=True); cv2.setNumThreads(2); np.seterr(all="ignore")
 def blur(q, s): return cv2.GaussianBlur(np.asarray(q, np.float32), (0, 0), s)
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32); U, V = X / N * 2 - 1, 1 - Y / N * 2 # -1..1, y up
 def fbm(w, h, s, seed, o=6):
@@ -38,11 +39,11 @@ def sparks(seed, n, x, y, spread, lo, hi, tail): # short bright strokes flying f
     for _ in range(n): a = spread[0] + r.random() * (spread[1] - spread[0]); d = lo + r.random() ** 1.5 * (hi - lo); l = tail * (0.4 + r.random()); s, c = np.sin(a), np.cos(a); cv2.line(g, p(x + s * d, y + c * d), p(x + s * (d + l), y + c * (d + l)), 0.4 + 0.6 * float(r.random()), 1 + int(r.random() * 4), cv2.LINE_AA, 4)
     return blur(g, 0.8)
 
-HUE = dict(sword=(0.95, 0.62, 0.25), shield=(0.25, 0.68, 0.72), charge=(0.95, 0.42, 0.12), whirl=(0.35, 0.78, 0.72), leap=(1, 0.42, 0.10), staff=(0.55, 0.42, 0.95), blink=(0.62, 0.34, 0.98), frost=(0.35, 0.70, 1), storm=(1, 0.30, 0.08), meteor=(0.95, 0.22, 0.10), cancel=(0.85, 0.12, 0.08))
+HUE = dict(sword=(0.95, 0.62, 0.25), shield=(0.25, 0.68, 0.72), charge=(0.95, 0.42, 0.12), whirl=(0.35, 0.78, 0.72), leap=(1, 0.42, 0.10), staff=(0.55, 0.42, 0.95), blink=(0.62, 0.34, 0.98), frost=(0.35, 0.70, 1), storm=(1, 0.30, 0.08), meteor=(0.95, 0.22, 0.10), axe=(0.95, 0.55, 0.22), mace=(0.95, 0.55, 0.22), ember=(1, 0.36, 0.10), ice=(0.30, 0.72, 1), brace=(0.36, 0.55, 0.90), quake=(0.72, 0.66, 0.20), fan=(1, 0.55, 0.12), none=(0.35, 0.50, 0.62), cancel=(0.85, 0.12, 0.08))
 def compose(name):
     """ the whole picture before a hand has touched it: (colour, how much of it is thing, how much is light, normals) """
     c, a = load(name); n, _ = load(name + "-n")
-    if name in ("storm", "meteor", "leap"): k = step(0.05, 0.22, c[..., 0] - c[..., 2]) * step(0.42, 0.75, c[..., 0]) * a; c = over(c, ramp(np.clip(lum(c) * 0.92, 0, 1), FIRE), k * (0.6 if name == "leap" else 1)) # what glows, glows like fire
+    if name in ("storm", "meteor", "leap", "ember", "fan"): k = step(0.05, 0.22, c[..., 0] - c[..., 2]) * step(0.42, 0.75, c[..., 0]) * a; c = over(c, ramp(np.clip(lum(c) * 0.92, 0, 1), FIRE), k * (0.6 if name in ("leap", "ember") else 1)); c = np.clip(c * 1.6 + 0.10 * np.array([1, 0.35, 0.1], np.float32), 0, 1) if name == "fan" else c # what glows, glows like fire
     h = np.array(HUE[name], np.float32); cloud = fbm(N, N, 3, hash(name) % 97 if False else sum(map(ord, name))); r = np.hypot(U, V)
     glow = np.exp(-((U + 0.15) ** 2 + (V - 0.15) ** 2) * 1.7); bg = h * (0.035 + 0.34 * glow * (0.45 + 0.9 * cloud))[..., None] + np.array([0.012, 0.016, 0.024], np.float32); light = np.zeros((N, N), np.float32); fx = np.zeros((N, N, 3), np.float32)
     if name == "storm": f = flame(-0.24, -0.27, 0.55, (0.72, 0.80), 1.75, 4); light = f; fx = ramp(f * 0.86, FIRE)
@@ -54,13 +55,20 @@ def compose(name):
     if name == "leap": f = np.clip(sparks(8, 90, 0, -0.55, (-1.5, 1.5), 0.35, 1.15, 0.20) + 0.9 * np.exp(-((U * 0.75) ** 2 + ((V + 0.52) * 1.5) ** 2) * 6) , 0, 1); light = f; fx = ramp(f * 0.95, FIRE)
     if name == "frost": f = np.clip(sparks(8, 70, 0, -0.62, (-1.45, 1.45), 0.55, 1.35, 0.15) * 0.8 + 0.75 * np.exp(-((U) ** 2 + (V + 0.30) ** 2) * 3.4) * (0.5 + cloud), 0, 1); light = f * 0.8; fx = f[..., None] * np.array([0.30, 0.62, 0.95], np.float32)
     if name == "staff": k = np.exp(-((U - 0.42) ** 2 + (V - 0.50) ** 2) * 7); f = np.clip(k * 0.9 + 0.8 * sparks(3, 34, 0.42, 0.50, (0, 6.28), 0.30, 0.75, 0.12), 0, 1); light = f * 0.8; fx = f[..., None] * np.array([0.30, 0.70, 1], np.float32)
+    if name == "ember": f = np.clip(flame(0.40, 0.42, 0.36, (0.10, 1), 0.95, 6) + 0.7 * sparks(3, 26, 0.40, 0.5, (-0.7, 0.9), 0.25, 0.7, 0.10), 0, 1); light = f; fx = ramp(f * 0.92, FIRE)
+    if name == "ice": k = np.exp(-((U - 0.40) ** 2 + (V - 0.45) ** 2) * 5); f = np.clip(k * 0.8 * (0.5 + cloud) + 0.7 * sparks(6, 44, 0.40, 0.45, (0, 6.28), 0.35, 0.85, 0.10), 0, 1); light = f * 0.8; fx = f[..., None] * np.array([0.40, 0.76, 1], np.float32)
+    if name == "quake": f = np.clip(0.9 * sparks(8, 90, 0, -0.55, (-1.4, 1.4), 0.40, 1.2, 0.13) + 0.95 * np.exp(-((U * 0.6) ** 2 + ((V + 0.25) * 1.0) ** 2) * 3.4) * (0.5 + cloud), 0, 1); light = f * 0.8; fx = f[..., None] * np.array([0.92, 0.74, 0.30], np.float32)
+    if name == "brace": f = np.exp(-(np.hypot(U, V) - 0.80) ** 2 * 60) * (0.35 + 0.9 * cloud); light = f * 0.8; fx = f[..., None] * h
+    if name == "fan":
+        for i in range(5): t = (i - 2) * 0.60; light = np.maximum(light, flame(np.sin(t) * 0.72, -0.555 + np.cos(t) * 0.955, 0.19 if i != 2 else 0.23, (-np.sin(t), -np.cos(t)), 0.62, 5 * i + 2))
+        fx = ramp(light * 0.92, FIRE)
     if name == "cancel": light = step(1.0, 0.45, r) * (0.55 + 0.6 * cloud); fx = light[..., None] * np.array([0.78, 0.10, 0.06], np.float32)
     if name == "blink": # where the figure was a moment ago
         for i, w in ((3, 0.20), (2, 0.34), (1, 0.55)):
             M = np.float32([[1, 0, -88 * i], [0, 1, 12 * i]]); aa = cv2.warpAffine(a, M, (N, N)); cc = cv2.warpAffine(c, M, (N, N)); torn = step(0.30, 0.62, fbm(N, N, 6, 30 + i) + 0.28 / i); q = aa * w * torn; fx = over(fx, screen(cc * 1.5, np.array([0.30, 0.13, 0.62], np.float32)), q); light = np.maximum(light, q * 0.8)
         s = sparks(12, 60, -0.1, -0.1, (3.6, 5.8), 0.2, 1.0, 0.16) * 0.8; fx = screen(fx, s[..., None] * np.array([0.8, 0.55, 1], np.float32)); light = np.maximum(light, s)
     img = screen(bg, fx); img = over(img, c, a)
-    if name in ("storm", "meteor"): lick = np.clip(light * 1.25 - 0.55, 0, 1) * step(-0.25, 0.4, blur(light, 6)) * 0.55; img = screen(img, ramp(light, FIRE) * (lick * a)[..., None]) # fire comes round in front as well
+    if name in ("storm", "meteor", "ember", "fan"): lick = np.clip(light * 1.25 - 0.55, 0, 1) * step(-0.25, 0.4, blur(light, 6)) * 0.55; img = screen(img, ramp(light, FIRE) * (lick * a)[..., None]) # fire comes round in front as well
     if name in ("whirl",): img = screen(img, fx * 0.35 * a[..., None])
     halo = blur(img * (lum(img) > 0.62)[..., None].astype(np.float32), 16); return np.clip(screen(img, halo * 0.55), 0, 1), a, light, n
 
@@ -124,7 +132,7 @@ def medal(style, name, img, a, light, n, ringc, ringa, ringn):
 def surfaces():
     """ the menu: a panel, a plain button and the one to press, each for border-image """
     for name, size in (("panel", 640), ("plate", 640), ("gold", 640)):
-        c, a = load(name); n, _ = load(name + "-n"); a1 = np.ones_like(a); c = over(np.zeros_like(c) + 0.02, c, a); save(f"oil-{name}", oil(c, a1, n) * (0.80 if name == "panel" else 1), a1, size)
+        c, a = load(name); n, _ = load(name + "-n"); a1 = np.ones_like(a); c = over(np.zeros_like(c) + 0.02, c, a); STYLES != ["game"] and save(f"oil-{name}", oil(c, a1, n) * (0.80 if name == "panel" else 1), a1, size)
         h, w = a.shape; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); d = np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy)); jag = d + (fbm(w, h, 14 * h / 640 + 3, 9) - 0.5) * 16
         s = paper(w, h, 7, (0.87, 0.78, 0.60) if name != "gold" else (0.66, 0.20, 0.13)); s *= (0.62 + 0.38 * step(0, 70 if name == "panel" else 26, jag))[..., None]; k = 1.0 if name == "panel" else 0.72
         for at, wd in ((20 * k, 2.4), (27 * k, 1.0)): s *= 1 - 0.88 * np.exp(-((d + (fbm(w, h, 8, int(at)) - 0.5) * 3.5 - at) / wd) ** 2)[..., None]
@@ -134,17 +142,21 @@ def surfaces():
                     m = np.zeros((h, w), np.float32)
                     for t0, r0, x0, y0 in ((0.0, 17, 56, 56), (0.4, 9, 86, 45), (0.4, 9, 45, 86)): P = np.array([[x0 + np.cos(q + t0) * r0 * (1 - q / 9), y0 + np.sin(q + t0) * r0 * (1 - q / 9)] for q in np.linspace(0, 8, 60)]); cv2.polylines(m, [(P * 16).astype(np.int32)], False, 1, 2, cv2.LINE_AA, 4)
                     m = m[::-1] if sy else m; m = m[:, ::-1] if sx else m; s *= 1 - 0.8 * m[..., None]
-        save(f"ink-{name}", s, step(2, 5, jag), size)
+        STYLES != ["game"] and save(f"ink-{name}", s, step(2, 5, jag), size)
         stone = np.array([0.075, 0.092, 0.115] if name != "gold" else [0.40, 0.25, 0.085], np.float32) * (0.62 + 0.85 * fbm(w, h, 5, 21))[..., None]; stone += (blur(np.random.default_rng(3).random((h, w), np.float32), 0.8) - 0.5)[..., None] * 0.05; hatch = step(0.80, 0.95, lines((h, w), 32, 7, 9, 5)); stone = screen(stone, hatch[..., None] * np.array([0.30, 0.25, 0.17], np.float32) * (0.30 * (1 - step(0, 90 if name == "panel" else 34, d)))[..., None])
         lite = ramp(np.clip(0.75 - 0.5 * (xx / w * 0.5 + yy / h * 0.5), 0, 1), [(0, (0.40, 0.25, 0.10)), (1, (1, 0.84, 0.52))]); k = 1.0 if name == "panel" else 0.62; rim = (d < 22 * k).astype(np.float32); mtl = lite * (0.62 + 0.5 * fbm(w, h, 12, 31))[..., None]; run = np.where((xx < d + 1) | (w - 1 - xx < d + 1), yy, xx); wave = 11 * k + 4.0 * k * np.sin(run / (5.2 * k)); mtl *= 1 - 0.82 * np.exp(-((d - wave) / 1.5) ** 2)[..., None]
         s = over(stone, mtl, rim)
         for at in (2, 20 * k, 29 * k): s *= 1 - 0.85 * np.exp(-((d - at) / 1.5) ** 2)[..., None]
-        s = screen(s, (np.exp(-((d - 33 * k) / 1.0) ** 2)[..., None] * lite) * 0.7); save(f"plate-{name}", s, a1, size)
+        s = screen(s, (np.exp(-((d - 33 * k) / 1.0) ** 2)[..., None] * lite) * 0.7); save(name if STYLES == ["game"] else f"plate-{name}", s, a1, size)
 
 def main(name):
     if name == "surfaces": return surfaces()
     rc, ra = load("ring"); rn, _ = load("ring-n"); got = compose(name)
-    for style in ("oil", "ink", "plate"): save(f"{style}-{name}", *medal(style, name, *got, rc, ra, rn))
+    if STYLES == ["game"]: # the engraving alone, and what you hold once more without its frame, for the small signs
+        save(name, *medal("plate", name, *got, rc, ra, rn))
+        if name in ("sword", "axe", "mace", "shield", "staff", "ember", "ice"): c, a, l, n = got; a = np.maximum(a, step(0.15, 0.5, l)) if name == "ember" else a; save(f"{name}-bare", np.clip(engrave(c, a, a * 0, n, HUE[name]) * 1.35 + 0.05, 0, 1), a, 96)
+        return
+    for style in STYLES: save(f"{style}-{name}", *medal(style, name, *got, rc, ra, rn))
 if __name__ == "__main__":
     from multiprocessing import Pool
     with Pool(6) as p: p.map(main, ["surfaces", *HUE], 1)
