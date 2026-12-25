@@ -31,8 +31,8 @@ if (!window.BABYLON) { $("crash").textContent = t("crash"); show("crash", true);
 const number = (k, d) => { const v = parseInt(new URLSearchParams(location.search).get(k), 10); return Number.isFinite(v) ? v : d; };
 const load = (k, d, ok) => { try { const v = localStorage.getItem(`battle_maze.${k}.v1`); return ok(v) ? v : d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(`battle_maze.${k}.v1`, v); } catch { /* not remembered */ } };
 const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), teams: load("teams", "2", (v) => ["2", "3", "4", "6", "8"].includes(v)), role: load("role", "knight", (v) => ["knight", "mage"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)), get name() { return clean($("name").value) || $("name").placeholder; } };
-let maze = number("maze", 1 + Math.floor(Math.random() * 9999)), teams = +pick.teams, map = theMap(maze, teams), chart = createChart($("chart"), map); const level = savedLevel(), scene = createScene($("view"), map, level), over = createOverlay($("over")), audio = createAudio();
-const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2"), $("art3")], picks: [$("pick1"), $("pick2")], ground: () => map,
+let maze = number("maze", 1 + Math.floor(Math.random() * 9999)), teams = +pick.teams, map = theMap(maze, teams), chart = createChart($("chart"), $("atlas"), map); const level = savedLevel(), scene = createScene($("view"), map, level), over = createOverlay($("over")), audio = createAudio();
+const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2"), $("art3")], picks: [$("pick1"), $("pick2")], ground: () => map, unfold,
   ready: (n) => { const m = me(), W = ARTS[m?.arts[n]]; return m?.alive && match.world.phase === "fight" && W?.range && W.delay && !m.cool[n] ? m.arts[n] : null; } }); // the ones that fall on a place
 const governor = createGovernor(level, (l) => scene.quality(l)), asked = number("seed", null);
 
@@ -53,7 +53,7 @@ function begin(human, go = null) {
   scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0;
 }
 /** another maze, or the same number for another count of sides */
-function remaze(n, sides = teams) { if (n === maze && sides === teams) return; if (n !== "yard") home = n; maze = n; teams = sides; map = theMap(n, sides); chart = createChart($("chart"), map); scene.remap(map); if (mode === "title") begin(false); }
+function remaze(n, sides = teams) { if (n === maze && sides === teams) return; if (n !== "yard") home = n; maze = n; teams = sides; map = theMap(n, sides); chart = createChart($("chart"), $("atlas"), map); scene.remap(map); if (mode === "title") begin(false); }
 const who = (id) => (id === mine ? t("you") : match.world.units[id].kind ? t(`a.${match.world.units[id].kind}`) : names[id]), me = () => (mine === null ? null : match.world.knights[mine]);
 const live = () => mode === "play" && !paused;
 
@@ -83,7 +83,7 @@ function handle(e) {
   const worth = e.gain?.find(([id]) => id === mine)?.[1]; if (worth && me().level < LEVEL.top && Math.hypot(e.x - me().x, e.z - me().z) < 18) over.gain(e.x, e.z, `+${worth}`);
   if (e.type === "slain") { audio.play("defeat", { at, gain: my ? 0.75 : 0.5, rate: 1.12 }); if (e.kind === "captain" && e.by.includes(mine)) { say(t("felled", t("a.captain")), "good"); audio.play("point"); } }
   if (e.type === "level" && e.who === mine) { audio.play("level"); const lv = $("lv"); lv.className = ""; void lv.offsetWidth; lv.className = "up"; const n = LEVEL.arts.indexOf(e.level); const a = n < 0 ? null : ROLES[me().role].arts[n]; say(!a ? t("level", e.level) : a.length > 1 ? t("art.pick", e.level) : t("art.new", e.level, t(a[0])), "good"); }
-  if (e.type === "gates") { audio.play("gates"); $("stage").textContent = t("stage.fight"); $("call-top").textContent = t("goal.fight", teams); $("call-big").textContent = t("gates"); $("call-tip").textContent = ""; $("call").className = "go words"; show("call", true); setTimeout(() => { if (match.world.phase === "fight") show("call", false); }, 2600); }
+  if (e.type === "gates") { audio.play("gates"); paintStage(); $("call-top").textContent = t("goal.fight", teams); $("call-big").textContent = t("gates"); $("call-tip").textContent = ""; $("call").className = "go words"; show("call", true); setTimeout(() => { if (match.world.phase === "fight") show("call", false); }, 2600); }
   if (e.type === "spawn" && e.who === mine) { audio.play("spawn"); paintGear(); }
   if (e.type === "defeat") {
     audio.play("defeat", hush); paintScores();
@@ -122,13 +122,17 @@ function tick() {
 }
 
 /* ---------- the HUD ---------- */
-/** every side's score, its colour and its mark: two on either side of the clock, more in rows under it */
-function boards() { const T = TEAMS.slice(0, teams), mine = me().team; $("scores").className = teams > 2 ? "many" : ""; $("scores").style.setProperty("--n", teams === 3 ? 3 : teams === 6 ? 3 : 4); for (const e of document.querySelectorAll("#scores .side")) e.remove(); T.forEach((x) => { const e = document.createElement("span"); e.className = `side${teams > 2 && x.id === mine ? " mine" : ""}`; e.style.setProperty("--c", x.css); e.innerHTML = `${mark(x.shape)}<b></b>`; x.id === 0 && teams === 2 ? $("scores").prepend(e) : $("scores").append(e); }); paintScores(); }
-const paintScores = () => document.querySelectorAll("#scores .side b").forEach((b, i) => (b.textContent = match.world.score[i]));
+/** every side's score in a circle outside the dial, clockwise: yours first, in gold */
+function boards() { const mine = me().team, T = [TEAMS[mine], ...TEAMS.slice(0, teams).filter((x) => x.id !== mine)]; $("scores").innerHTML = T.map((x, i) => { const a = ((50 + i * 20.5) * Math.PI) / 180; return `<span class="side${i ? "" : " mine"}" data-team="${x.id}" style="--c:${x.css};left:${(89 * Math.sin(a)).toFixed(1)}px;top:${(-89 * Math.cos(a)).toFixed(1)}px">${mark(x.shape)}<b></b></span>`; }).join(""); paintScores(); }
+const paintScores = () => { for (const e of $("scores").children) e.lastElementChild.textContent = match.world.score[e.dataset.team]; };
+/** the gate beside the clock: it counts down to the gates until they open, and then to the end */
+const paintStage = () => { const w = match.world, s = t(w.shut ? "stage.delve" : "stage.fight"); $("shut").style.display = w.shut ? "" : "none"; $("clock").title = s; $("clock").setAttribute("aria-label", s); };
+/** a tap on the dial unfolds the whole map, another folds it; with a finger, on the map itself will do. True if it was meant for the map */
+function unfold(x, y, finger) { const on = (e) => { const r = e.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; }; if (!on($("chart")) && !(finger && !$("atlas").hidden && on($("atlas")))) return false; show("atlas", $("atlas").hidden); return true; }
 const tip = () => t(`tip.${input.fingers ? "touch" : "keys"}${me()?.role === "mage" ? ".mage" : ""}`);
 /** a button in the colour and with the picture of what it does */
 function dress(b, name) { b.querySelector(".at").innerHTML = pic(name); }
-function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span>${sign(k)}${t(k)}</span>`; const mage = m.role === "mage", b = $("attack"); dress(b, m.weapon); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
+function paintGear() { const m = me(); if (!m) return; const mage = m.role === "mage", b = $("attack"); dress(b, m.weapon); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); }
 const arts = [$("art1"), $("art2"), $("art3")].map((b) => ({ b, num: b.querySelector("b"), was: "" }));
 let shown = false; // how to place a spell has been told, once a visit
 /** the special attacks: from which level, not chosen yet, how long until the next, ready, or the way out of placing one */
@@ -145,12 +149,12 @@ function paintPicks(m) {
   const n = match.world.open(m), two = n < 0 ? [] : ROLES[m.role].arts[n], key = two.length > 1 ? `${two} ${getLang()}` : ""; if (key === picking) return; picking = key; show("picks", !!key); if (!key) return;
   $("picks").setAttribute("aria-label", t("art.pick", LEVEL.arts[n])); picks.forEach((b, i) => { dress(b, two[i]); b.querySelector("b").textContent = t(two[i]); b.querySelector("small").textContent = t(`${two[i]}.how`); });
 }
-let shownTime = -1, offered = null, charted = 0; const hp = document.querySelector("#me .hp"), gd = document.querySelector("#me .gd"), xp = document.querySelector("#me .xp");
+let shownTime = -1, offered = null, charted = 0; const rim = $("rim"), [hp, gd, xp] = ["hp", "gd", "xp"].map((c) => rim.querySelector(`.${c}`)), fill = (e, part) => { const v = `${(part * 100).toFixed(1)} 200`; if (e.was !== v) e.style.strokeDasharray = e.was = v; };
 function paintHud(dt) {
   if (toastAt > 0 && (toastAt -= dt) <= 0) $("toast").className = "";
   const w = match.world, m = me(); if (!m) return; paintArts(m); paintPicks(m);
-  const left = Math.ceil((w.shut ? w.delve : w.left) / HZ); if (left !== shownTime) { shownTime = left; $("clock").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; $("clock").classList.toggle("last", left <= 10); }
-  hp.firstElementChild.style.scale = `${Math.max(0, m.hp) / m.max} 1`; gd.firstElementChild.style.scale = `${m.guard / KNIGHT.guard} 1`; hp.classList.toggle("low", m.hp < m.max * 0.35); $("lv").textContent = m.level; xp.firstElementChild.style.scale = `${m.level >= LEVEL.top ? 1 : m.xp / LEVEL.need(m.level)} 1`; if ((charted -= dt) <= 0) (charted = 0.2), chart.draw(w, m, seenBy);
+  const left = Math.ceil((w.shut ? w.delve : w.left) / HZ); if (left !== shownTime) { shownTime = left; $("clock").lastElementChild.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; $("clock").classList.toggle("last", left <= 10); }
+  fill(hp, Math.max(0, m.hp) / m.max); fill(gd, m.guard / KNIGHT.guard); rim.classList.toggle("low", m.hp < m.max * 0.35); $("lv").textContent = m.level; fill(xp, m.level >= LEVEL.top ? 1 : m.xp / LEVEL.need(m.level)); if ((charted -= dt) <= 0) (charted = 0.03), chart.draw(w, m, seenBy);
   if (w.phase === "countdown") $("call-big").textContent = Math.ceil(w.countdown / HZ);
   const s = live() && w.phase === "fight" && m.alive ? w.offer(m) : null;
   if (s !== offered) { offered = s; show("take", !!s); if (s) $("take").querySelector(".at").innerHTML = pic(s.kind), $("take").lastElementChild.textContent = s.kind === "axe" && m.shield ? t("take.two") : s.kind === "shield" && WEAPONS[m.weapon].twoHands ? t("take.drop") : t("take", s.kind); }
@@ -158,14 +162,14 @@ function paintHud(dt) {
 }
 
 /* ---------- screens ---------- */
-function title() { if (drill) (drill = false), remaze(home, +pick.teams); mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "arts", "picks", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
+function title() { if (drill) (drill = false), remaze(home, +pick.teams); mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "atlas", "arts", "picks", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
 function start(go = null) {
-  mode = "play"; paused = false; begin(true, go); for (const id of ["menu", "end", "panel", "scrim", "take"]) show(id, false); boards(); shownTime = -1; offered = null; show("hud", true); show("arts", true); picking = ""; show("picks", false); input.enable(true); audio.bed("battle"); paintGear(); $("stage").textContent = t("stage.delve");
+  mode = "play"; paused = false; begin(true, go); for (const id of ["menu", "atlas", "end", "panel", "scrim", "take"]) show(id, false); boards(); shownTime = -1; offered = null; show("hud", true); show("arts", true); picking = ""; show("picks", false); input.enable(true); audio.bed("battle"); paintGear(); paintStage();
   $("hud").classList.toggle("drill", drill); if (drill) { for (const b of $("drill-role").children) b.setAttribute("aria-pressed", String(b.dataset.v === pick.role)); show("call", false); say(t("yard.tip"), "good"); toastAt = 3.5; document.activeElement?.blur(); return; }
   $("call").className = ""; $("call-top").textContent = t("goal", MATCH.delve / HZ / 60); $("call-tip").innerHTML = tip(); show("call", true); document.activeElement?.blur();
 }
 function finish() {
-  mode = "end"; const w = match.world, m = me(); show("call", false); show("hud", false); show("arts", false); show("picks", false); net?.session.host && together.net.over(); $("end-title").textContent = verdict(); $("end-kicker").textContent = t("of", w.knights.length / teams, teams);
+  mode = "end"; const w = match.world, m = me(); show("call", false); show("hud", false); show("atlas", false); show("arts", false); show("picks", false); net?.session.host && together.net.over(); $("end-title").textContent = verdict(); $("end-kicker").textContent = t("of", w.knights.length / teams, teams);
   const order = TEAMS.slice(0, teams); if (teams > 2) order.sort((a, b) => w.score[b.id] - w.score[a.id] || a.id - b.id); $("end-score").className = teams > 2 ? "many" : ""; $("end-score").style.setProperty("--n", teams === 6 ? 3 : Math.min(4, teams));
   $("end-score").innerHTML = order.map((x) => `<span class="side${teams > 2 && x.id === m.team ? " mine" : ""}" style="--c:${x.css}">${mark(x.shape)}<b>${w.score[x.id]}</b></span>`).join(""); $("end-score").setAttribute("aria-label", order.map((x) => `${t(x.key)} ${w.score[x.id]}`).join(", "));
   $("end-table").tHead.innerHTML = `<tr><th>${t("col.name")}</th><th>${t("col.level")}</th><th>${t("col.slain")}</th><th>${t("col.felled")}</th><th>${t("col.falls")}</th></tr>`; const best = [...w.knights].sort((a, b) => b.kills - a.kills || a.falls - b.falls || a.id - b.id), rows = best.slice(0, 5); if (!rows.includes(m)) rows[4] = m;
@@ -201,12 +205,12 @@ let refused = false; const doors = () => window.ArcadeExit && (window.ArcadeExit
 function paintDoors() { const yes = doors(); for (const id of ["quit", "panel-quit"]) { show(id, !!yes); if (yes) $(id).querySelector(".exit-label").textContent = refused ? t("exit.refused") : window.ArcadeExit.verb({ arcade: t("exit.arcade"), app: t("exit.close") }); } }
 const quit = () => window.ArcadeExit.quit().then((how) => { if (how === "refused") (refused = true), paintDoors(); });
 press("quit", quit); press("panel-quit", quit); paintDoors(); addEventListener("load", paintDoors);
-document.addEventListener("arcade:lang", () => { paintLang(); paintMute(); paintDoors(); if (!$("panel").hidden) $("panel-title").textContent = t(mode === "play" ? (net ? "menu" : "paused") : "settings"); if (mode !== "title") paintGear(); if (mode === "end") { const hid = $("end").hidden; finish(); show("end", !hid); } if (mode === "play" && match.world.phase === "countdown") { $("call-top").textContent = t("goal", MATCH.delve / HZ / 60); $("call-tip").innerHTML = tip(); } $("stage").textContent = t(match.world.shut ? "stage.delve" : "stage.fight"); $("toast").className = ""; });
+document.addEventListener("arcade:lang", () => { paintLang(); paintMute(); paintDoors(); if (!$("panel").hidden) $("panel-title").textContent = t(mode === "play" ? (net ? "menu" : "paused") : "settings"); if (mode !== "title") paintGear(); if (mode === "end") { const hid = $("end").hidden; finish(); show("end", !hid); } if (mode === "play" && match.world.phase === "countdown") { $("call-top").textContent = t("goal", MATCH.delve / HZ / 60); $("call-tip").innerHTML = tip(); } paintStage(); $("toast").className = ""; });
 
 addEventListener("keydown", (e) => {
   if (e.target === $("name")) { if ((e.code === "Escape" || e.code === "Enter") && !e.isComposing) { e.preventDefault(); e.target.blur(); } return; } // letters there are letters
-  if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey) return $("mute").click(); if (e.code !== "Escape" || e.defaultPrevented) return; e.preventDefault(); if (e.repeat) return; // one step back, never two
-  if (!$("panel").hidden) openPanel(false); else if (mode === "play") openPanel(true); else if (mode === "end") net ? lobby() : title(); else if (together.at !== "none") together.back(); else if (doors()) quit();
+  if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey) return $("mute").click(); if (e.code === "KeyC" && !e.repeat && !e.ctrlKey && !e.metaKey && live()) return show("atlas", $("atlas").hidden); if (e.code !== "Escape" || e.defaultPrevented) return; e.preventDefault(); if (e.repeat) return; // one step back, never two
+  if (!$("panel").hidden) openPanel(false); else if (!$("atlas").hidden) show("atlas", false); else if (mode === "play") openPanel(true); else if (mode === "end") net ? lobby() : title(); else if (together.at !== "none") together.back(); else if (doors()) quit();
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && live() && !endAt && !net) openPanel(true); });
 // Upright on a touch device the turn card covers everything (css/style.css has the same query): the match waits under it.

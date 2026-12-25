@@ -39,6 +39,9 @@ Gopher Swarm as the later backend. What was chosen with it in mind:
 - **The two halves load a network differently.** In the maze each knight has few others and many raiders in sight; when the
   gates sink the raiders are gone, just as the knights come together and K rises.
 - **Experience for the whole side is a small event, not a stream.** Near a kill 70 % each, the rest of the side 20 %.
+- **The dial (v0.13)**: map, health, guard, level, clock and scores are one round piece in the corner, about half the screen the
+  three frames took. A quick tap on it (or C) unfolds the whole map while the match goes on; it does not take the thumb's
+  stick, which may start on it. What you lose shows for two seconds as thin bars at your own feet (`overlay.js`).
 - **The corner map shows only what you have seen yourself**, so it asks for nothing about friends behind walls.
 
 The rest of it:

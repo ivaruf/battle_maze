@@ -9,7 +9,7 @@ import { TEAMS, LEVEL, KNIGHT, ARMS, armOf, HZ } from "../config.js";
 const SHIELD = new Path2D("M0-10-8-7v7C-8 6-4 9 0 11 4 9 8 6 8 0v-7Z");
 
 export function createOverlay(canvas) {
-  const g = canvas.getContext("2d"), rings = Array.from({ length: 14 }, () => ({ x: 0, z: 0, age: 9, loud: 1 })); const gains = Array.from({ length: 10 }, () => ({ x: 0, z: 0, age: 9, text: "" })); let W = 0, H = 0, next = 0, d = 1, turn = 0;
+  const g = canvas.getContext("2d"), rings = Array.from({ length: 14 }, () => ({ x: 0, z: 0, age: 9, loud: 1 })); const gains = Array.from({ length: 10 }, () => ({ x: 0, z: 0, age: 9, text: "" })); let W = 0, H = 0, next = 0, d = 1, turn = 0; const lost = { hp: 0, guard: 0, hpFor: 0, guardFor: 0 }; // yours: what you had a frame ago, and for how long yet a loss is shown
   return {
     /** names over the heads of other people: { id: name } */
     names: {},
@@ -17,7 +17,7 @@ export function createOverlay(canvas) {
     clash(x, z, loud) { Object.assign(rings[next], { x, z, age: 0, loud }); next = (next + 1) % rings.length; },
     /** what a kill was worth to you, rising from where it happened */
     gain(x, z, text) { Object.assign(gains[turn], { x, z, age: 0, text }); turn = (turn + 1) % gains.length; },
-    clear() { for (const r of rings) r.age = 9; for (const q of gains) q.age = 9; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); },
+    clear() { for (const r of rings) r.age = 9; for (const q of gains) q.age = 9; lost.hp = lost.guard = lost.hpFor = lost.guardFor = 0; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); },
     frame(dt, scene, world, mine, open) {
       g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
       for (const r of rings) {
@@ -38,8 +38,18 @@ export function createOverlay(canvas) {
       for (const k of world.live) {
         const m = scene.mind(k.id); if (this.names[k.id] && k.alive && k.id !== mine && m.seen > 0.5) { const p = scene.project(m.x, 2.35, m.z); word(this.names[k.id], p.x, p.y - 20, TEAMS[k.team].css); }
         if (!k.alive || m.seen < 0.5 || ((k.kind || k.team === me.team) && k.hp >= k.max && k.guard >= KNIGHT.guard)) continue; // an opponent always shows their level
-        if (k.id === mine) continue; // yours is in the corner, large
+        if (k.id === mine) continue; // yours is round the map, and at your feet as you lose it
         const p = scene.project(m.x, 2.35 * (k.size ?? 1), m.z), w = k.kind && !k.size ? 28 : 38, x = Math.round(p.x - w / 2), y = Math.round(p.y - 6); g.fillStyle = "rgba(8,10,14,.82)"; g.fillRect(x - 2, y - 2, w + 4, k.guard < KNIGHT.guard ? 12 : 8); if (k.role) word(k.level, x - 11, y + 2, k.level > me.level + 1 && k.team !== me.team ? "#ff9d8a" : "#fff3d6"); g.fillStyle = k.kind ? "#e9dcc0" : TEAMS[k.team].css; g.fillRect(x, y, (w * Math.max(0, k.hp)) / k.max, 4); if (k.guard < KNIGHT.guard) { g.fillStyle = "#cfe2ee"; g.fillRect(x, y + 6, (w * k.guard) / KNIGHT.guard, 2); }
+      }
+      // what you have just lost, thin and under your own feet where the eyes are: health when hit, guard when it gives
+      for (const n of ["hp", "guard"]) { if (me.alive && me[n] < lost[n] - 0.5) lost[`${n}For`] = 2; lost[n] = me.alive ? me[n] : 0; lost[`${n}For`] = me.alive ? Math.max(0, lost[`${n}For`] - dt) : 0; }
+      if (lost.hpFor > 0 || lost.guardFor > 0) {
+        const m = scene.mind(mine), p = scene.project(m.x, 0, m.z - 1.15), x = Math.round(p.x) - 21; let y = Math.round(p.y) + 3;
+        for (const [left, part, h, c] of [[lost.hpFor, Math.max(0, me.hp) / me.max, 4, me.hp < me.max * 0.35 ? "#ff6a4d" : "#6fc077"], [lost.guardFor, me.guard / KNIGHT.guard, 3, "#d3e0e9"]]) {
+          if (left <= 0) continue; g.globalAlpha = Math.min(1, left * 2.5); g.fillStyle = "rgba(8,10,14,.82)"; g.fillRect(x - 1, y - 1, 44, h + 2); g.fillStyle = c; g.fillRect(x, y, 42 * part, h);
+          if (h === 3) { g.fillStyle = "#0b0e12"; for (let i = 1; i < 5; i++) g.fillRect(x + 42 * i / 5 - 1, y, 1.5, h); } y += h + 1;
+        }
+        g.globalAlpha = 1;
       }
     },
   };

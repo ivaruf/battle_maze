@@ -18,7 +18,7 @@ import { ARTS } from "./config.js";
 
 const BACK = 30, REACH = 90; // px from the middle of a button: inside, a drag is called off; that much further out (less towards a near edge of the screen), a spell is at the end of its reach
 
-export function createInput({ canvas, touch, stick, attack, guard, take, arts, picks, ready, ground }) {
+export function createInput({ canvas, touch, stick, attack, guard, take, arts, picks, ready, ground, unfold }) {
   const keys = new Set(), s = { px: 0, py: 0, pointer: false, down: false, right: false, hit: false, grab: false, mx: 0, mz: 0, drag: null, touchGuard: false, fingers: false, art: 0, pick: 0 }; let on = false;
   const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   let face = null; // the way a player without a pointer last went
@@ -31,8 +31,8 @@ export function createInput({ canvas, touch, stick, attack, guard, take, arts, p
   const fingers = (yes) => { if (s.fingers === yes) return; s.fingers = yes; touch.hidden = !(yes && on); document.documentElement.classList.toggle("fingers", yes); };
   addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; fingers(false); s.pointer = true; s.px = e.clientX; s.py = e.clientY; });
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "touch") { fingers(true); if (!on) return; if (!stickId && e.clientX < innerWidth * 0.55) grabStick(e); else if (aimed && !aimed.held && !tap) { tap = e.pointerId + 1; aimed.px = e.clientX; aimed.py = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch { /* as below */ } } return; }
-    if (!on) return; s.pointer = true; s.px = e.clientX; s.py = e.clientY; if (aimed && e.button !== 1) { if (e.button === 0) (aimed.px = s.px), (aimed.py = s.py), (aimed.go = true); else aimed = null; return; } if (e.button === 0) (s.down = true), (s.hit = true); if (e.button === 2) s.right = true;
+    if (e.pointerType === "touch") { fingers(true); if (!on) return; if (!stickId && e.clientX < innerWidth * 0.55) grabStick(e); else if (!aimed && unfold(e.clientX, e.clientY, true)) return; else if (aimed && !aimed.held && !tap) { tap = e.pointerId + 1; aimed.px = e.clientX; aimed.py = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch { /* as below */ } } return; }
+    if (!on) return; if (!aimed && e.button === 0 && unfold(e.clientX, e.clientY)) return; s.pointer = true; s.px = e.clientX; s.py = e.clientY; if (aimed && e.button !== 1) { if (e.button === 0) (aimed.px = s.px), (aimed.py = s.py), (aimed.go = true); else aimed = null; return; } if (e.button === 0) (s.down = true), (s.hit = true); if (e.button === 2) s.right = true;
   });
   addEventListener("pointerup", (e) => { if (e.pointerType === "touch") return; if (e.button === 0) s.down = false; if (e.button === 2) s.right = false; });
   if (matchMedia("(pointer: coarse)").matches) fingers(true);
@@ -40,7 +40,7 @@ export function createInput({ canvas, touch, stick, attack, guard, take, arts, p
   let stickId = null, ox = 0, oy = 0, sx = 0, sy = 0, since = 0; const knob = stick.firstElementChild, R = 46;
   function grabStick(e) { stickId = e.pointerId + 1; sx = e.clientX; sy = e.clientY; since = e.timeStamp; ox = Math.max(70, e.clientX); oy = Math.min(innerHeight - 70, e.clientY); stick.hidden = false; stick.style.left = `${ox}px`; stick.style.top = `${oy}px`; knob.style.translate = "0 0"; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer cannot be held */ } }
   canvas.addEventListener("pointermove", (e) => { if (stickId !== e.pointerId + 1) return; const dx = e.clientX - ox, dy = e.clientY - oy, l = Math.hypot(dx, dy), k = Math.min(1, l / R); if (l > R * 1.5) (ox += (dx / l) * (l - R * 1.5)), (oy += (dy / l) * (l - R * 1.5)), (stick.style.left = `${ox}px`), (stick.style.top = `${oy}px`); s.mx = k > 0.15 ? (dx / l) * k : 0; s.mz = k > 0.15 ? (-dy / l) * k : 0; knob.style.translate = `${(dx / (l || 1)) * k * R}px ${(dy / (l || 1)) * k * R}px`; });
-  for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, (e) => { if (stickId !== e.pointerId + 1) return; stickId = null; s.mx = s.mz = 0; stick.hidden = true; if (t === "pointerup" && aimed && !aimed.held && e.timeStamp - since < 260 && Math.hypot(e.clientX - sx, e.clientY - sy) < 12) (aimed.px = sx), (aimed.py = sy), (aimed.go = true); }); // a quick tap is a place, not a step
+  for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, (e) => { if (stickId !== e.pointerId + 1) return; stickId = null; s.mx = s.mz = 0; stick.hidden = true; if (t === "pointerup" && e.timeStamp - since < 260 && Math.hypot(e.clientX - sx, e.clientY - sy) < 12) { if (!aimed) unfold(sx, sy, true); else if (!aimed.held) (aimed.px = sx), (aimed.py = sy), (aimed.go = true); } }); // a quick tap is a place or the map, not a step
   canvas.addEventListener("pointermove", (e) => { if (tap === e.pointerId + 1 && aimed) (aimed.px = e.clientX), (aimed.py = e.clientY); });
   for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, (e) => { if (tap !== e.pointerId + 1) return; tap = null; if (aimed) t === "pointerup" ? (aimed.go = true) : (aimed.px = null); });
   let hold = null;
