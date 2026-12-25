@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- A test page, not part of the game: three ways to draw the buttons and menus, over real pictures from it. The pictures are made by tools/art. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Battle Maze: buttons and menus, three hands</title>
+<style>
+*, ::before, ::after { box-sizing: border-box; } body { margin: 0; background: #16191d; color: #e9e4d8; font: 16px/1.5 "Iowan Old Style", Palatino, "Palatino Linotype", "Noto Serif", Georgia, serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 14px 60px; } h1 { font-size: 26px; margin: 0; line-height: 1.2; } h2 { font-size: 19px; margin: 34px 0 10px; } p { margin: 6px 0 0; color: #b9b3a5; max-width: 68ch; } button { font: inherit; color: inherit; cursor: pointer; }
+nav { position: sticky; top: 0; z-index: 9; background: #16191dee; padding: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; } .pick { background: #262b31; border: 1px solid #474e57; border-radius: 6px; padding: 8px 14px; min-height: 44px; } .pick[aria-pressed=true] { background: #e9e4d8; color: #16191d; border-color: #e9e4d8; } nav span { flex: 1; } :focus-visible { outline: 3px solid #8fd0ff; outline-offset: 2px; }
+.fit { position: relative; width: 100%; aspect-ratio: 844 / 390; overflow: hidden; border-radius: 8px; } .stage { position: absolute; left: 0; top: 0; width: 844px; height: 390px; background: center / cover; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sheet { display: flex; flex-wrap: wrap; gap: 22px 24px; padding: 22px; border-radius: 8px; background: #22262b; } figure { margin: 0; text-align: center; } figure .b { margin: 0 auto; } figcaption { font-size: 13px; color: #b9b3a5; margin-top: 8px; } .line { flex-basis: 100%; }
+
+/* a round button, whichever hand drew it */
+.b { position: relative; display: block; padding: 0; border: 0; background: none; border-radius: 50%; width: var(--s); height: var(--s); flex: none; touch-action: manipulation; transition: scale .08s; } .b img { display: block; width: 112%; height: 112%; margin: -6%; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); } .b:active { scale: .93; } .b:active img { filter: brightness(1.3); }
+.b.wait img { filter: grayscale(.75) brightness(.6); } .b.wait::before { content: ""; position: absolute; inset: 9%; border-radius: 50%; background: conic-gradient(transparent 215deg, rgba(5,7,10,.72) 0); z-index: 1; }
+.b b { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; font-size: calc(var(--s) * .38); color: #fff6df; text-shadow: 0 0 3px #000, 0 2px 3px #000, 0 0 8px #000; } .b.lock img { filter: grayscale(1) brightness(.42) contrast(.9); } .b.lock b { font-size: calc(var(--s) * .2); line-height: 1.1; color: #f0ead9; }
+.b.lit::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 0 14px 4px #ffce6a; opacity: .8; animation: lit 1.6s ease-in-out infinite; } @keyframes lit { 50% { opacity: .2; } } @media (prefers-reduced-motion: reduce) { .b.lit::after { animation: none; } }
+.now .b { border: 3px solid #3b2408; background: radial-gradient(circle at 35% 28%, var(--a), var(--b) 78%); } .now .b svg { position: absolute; inset: 17%; width: 66%; height: 66%; overflow: visible; stroke: #0b1a28; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; } .now .b.wait svg, .now .b.lock svg { opacity: .5; } .now .b.lock { filter: grayscale(.8) brightness(.7); }
+
+/* the slabs: cut in nine, so they fit any size */
+.slab, .k { border: 0 solid transparent; background: none; } .oil .slab { border-image: url(img/oil-panel.webp) 118 fill / 46px; } .ink .slab { border-image: url(img/ink-panel.webp) 118 fill / 56px; color: #2a1d12; } .plate .slab { border-image: url(img/plate-panel.webp) 40 fill / 17px; }
+.k { padding: 7px 12px; min-height: 40px; font-weight: 600; letter-spacing: .02em; } .k:active { filter: brightness(1.25); }
+.oil .k { border-image: url(img/oil-plate.webp) 56 fill / 19px; color: #f4e4c2; text-shadow: 0 1px 2px #000, 0 0 5px #000; } .oil .k.go { border-image-source: url(img/oil-gold.webp); }
+.ink .k { border-image: url(img/ink-plate.webp) 34 fill / 11px; color: #2a1d12; } .ink .k.go { border-image-source: url(img/ink-gold.webp); color: #fff1d3; text-shadow: 0 1px 2px #3a0c06; }
+.plate .k { border-image: url(img/plate-plate.webp) 26 fill / 9px; color: #f0dcae; text-shadow: 0 1px 2px #000; } .plate .k.go { border-image-source: url(img/plate-gold.webp); color: #fff8e4; text-shadow: 0 1px 1px #2b1604, 0 0 6px #4b2a08, 0 0 3px #4b2a08; }
+
+.menu { position: absolute; left: 10px; top: 12px; width: 666px; height: 366px; padding: 24px 30px; display: grid; grid-template-columns: .8fr 1.25fr; gap: 24px; align-items: center; } .ink .menu { padding: 30px 36px; }
+.menu h3 { margin: 0; font-size: 49px; line-height: .94; text-align: center; letter-spacing: .03em; font-variant: small-caps; } .menu .say { text-align: center; font-size: 15px; font-style: italic; color: inherit; margin-top: 12px; }
+.oil h3 { color: #edc470; text-shadow: 0 2px 0 #3a2208, 0 3px 7px #000; } .oil .menu { color: #f4e4c2; text-shadow: 0 1px 3px #000; } .ink h3 { color: #7e1c10; } .plate h3 { color: #edc988; text-shadow: 0 -1px 0 #5c3a12, 0 2px 4px #000; } .plate .menu { color: #eadcbc; }
+.rows { display: grid; gap: 7px; } .row { display: grid; grid-template-columns: 104px 1fr; align-items: center; font-size: 15px; } .seg { display: flex; } .seg button { flex: 1 1 0; border: 0; background: none; min-height: 38px; padding: 0 4px; }
+.oil .seg { background: rgba(8,5,3,.55); box-shadow: inset 0 2px 5px #000; border-radius: 3px; } .oil .seg [aria-pressed=true] { background: linear-gradient(#a26d2a, #6d431a); color: #fff3d4; box-shadow: inset 0 1px 0 #e0ad5c, inset 0 -2px 3px #2e1a08; border-radius: 3px; }
+.ink .seg { border: 1.5px solid #2a1d12; border-radius: 2px 5px 3px 6px; } .ink .seg button + button { border-left: 1px solid #2a1d1288; } .ink .seg [aria-pressed=true] { background: repeating-linear-gradient(128deg, #7e1c10e0 0 3px, #8f2a1be0 3px 5px); color: #fff1d3; }
+.plate .seg { border: 1px solid #a67c3a; background: rgba(0,0,0,.35); } .plate .seg button + button { border-left: 1px solid #a67c3a77; } .plate .seg [aria-pressed=true] { background: repeating-linear-gradient(122deg, #c08d42 0 2px, #b27f38 2px 4px); color: #160d04; font-weight: 700; }
+.go3 { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; margin-top: 5px; } .go3 .k { padding: 6px 2px; min-height: 46px; }
+.corner { position: absolute; right: 8px; top: 8px; display: flex; gap: 5px; } .corner .k { width: 47px; height: 47px; padding: 0; display: grid; place-items: center; } .corner svg { width: 23px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.stat { position: absolute; left: 8px; top: 8px; width: 206px; padding: 16px 18px 12px; display: grid; gap: 7px; font-size: 14px; } .ink .stat { padding: 18px 20px 14px; } .oil .stat { border-image-width: 27px; color: #f4e4c2; } .ink .stat { border-image-width: 27px; } .plate .stat { border-image-width: 11px; } .bar { height: 13px; position: relative; } .bar i { position: absolute; inset: 0 auto 0 0; width: var(--w); } .bar.g { height: 10px; } .bar.x { height: 6px; }
+.oil .bar { background: #0a0706; box-shadow: 0 0 0 1.5px #5b5048, inset 0 1px 3px #000; } .oil .bar i { background: linear-gradient(#ffffff55, transparent 45%, #0007), var(--c); } .ink .bar { border: 1.5px solid #2a1d12; border-radius: 1px 4px 2px 3px; } .ink .bar i { background: repeating-linear-gradient(118deg, transparent 0 4px, #2a1d1240 4px 5px), var(--c); } .plate .bar { border: 1px solid #a67c3a; background: #0008; } .plate .bar i { background: repeating-linear-gradient(115deg, transparent 0 2px, #0006 2px 3px), linear-gradient(#fff5, #0004), var(--c); }
+.choose { position: absolute; left: 50%; bottom: 12px; translate: -57% 0; display: flex; gap: 8px; } .choose button { width: 214px; height: 66px; display: grid; grid-template-columns: 58px 1fr; align-items: center; text-align: left; gap: 6px; padding: 4px 10px; } .choose img { width: 58px; display: block; } .choose strong { display: block; line-height: 1.1; } .choose small { display: block; font-size: 12.5px; line-height: 1.15; font-weight: 400; }
+.now .new { display: none !important; } body:not(.now) .old { display: none; } .old { position: absolute; inset: 0; width: 844px; height: 390px; }
+@media (max-width: 700px) { nav { position: static; } nav span { flex-basis: 100%; height: 0; } .pick { padding: 6px 10px; } }
+</style></head>
+<body class="oil"><main>
+<h1>Battle Maze: three ways to draw it</h1><p>The same objects in the same light, drawn by three different hands. Pick one, switch role, press the buttons. On a phone, hold it sideways to see them at true size.</p>
+<nav aria-label="Style"><button class="pick" data-style="oil">A · Oil painting</button><button class="pick" data-style="ink">B · Ink and watercolour</button><button class="pick" data-style="plate">C · Engraving</button><button class="pick" data-style="now">Today</button><span></span><button class="pick" data-role="mage">Mage</button><button class="pick" data-role="knight">Knight</button></nav>
+<p id="about"></p>
+<h2>In a match</h2>
+<div class="fit"><div class="stage" style="background-image:url(img/bg-play.webp)"><div class="slab stat new"><div class="bar" style="--w:78%;--c:#4f9d57"><i></i></div><div class="bar g" style="--w:60%;--c:#8fb3c9"><i></i></div><div class="bar x" style="--w:45%;--c:#d99a2e"><i></i></div><span id="held"></span></div><div class="corner new"></div><div class="choose new"></div><div id="hud"></div></div></div>
+<h2>Start screen</h2>
+<div class="fit"><div class="stage" style="background-image:url(img/bg-menu.webp)"><div class="slab menu new"><div><h3>Battle<br>Maze</h3><p class="say">Bli sterk i labyrinten.<br>Møt dem på arenaen.</p></div><div class="rows"></div></div><div class="corner new"></div><img class="old" src="img/bg-now.webp" alt="The start screen as it is today"></div></div>
+<h2>What a button can say</h2><div class="sheet" id="states"></div>
+<h2>All of them, large and at thumb size</h2><div class="sheet" id="all"></div>
+</main>
+<script type="module">
+import { pic, HUE } from "../../js/icons.js";
+const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
+const NAME = { sword: "Sverd", shield: "Dekk", charge: "Stormløp", whirl: "Virvelhogg", leap: "Kjempesprang", staff: "Stav", blink: "Glimt", frost: "Frostring", storm: "Ildfall", meteor: "Ildstorm", cancel: "Avbryt" };
+const ABOUT = {
+  oil: "<b>A · Oil painting.</b> Heavy and dark: thick brush strokes, hammered iron and oak. The most realistic of the three, and closest to a classic fantasy role-playing game.",
+  ink: "<b>B · Ink and watercolour.</b> Pen lines, hatching and washes on parchment, like a page from an old travel journal. The most clearly hand-drawn, and the lightest.",
+  plate: "<b>C · Engraving.</b> Fine cut lines on dark metal with a struck gold rim, like an old coin. The colours glow most here.",
+  now: "<b>Today.</b> What the game has now, for comparison. In the match only the round buttons are shown.",
+};
+let style = new URLSearchParams(location.search).get("s"), role = "mage"; if (!Object.hasOwn(ABOUT, style)) style = "oil";
+const art = (n) => (style === "now" ? pic(n) : `<img src="img/${style}-${n}.webp" alt="" draggable="false">`);
+const btn = (n, s, cls = "", inside = "", at = "") => `<button type="button" class="b ${cls}" aria-label="${NAME[n]}" style="--s:${s}px;--a:${HUE[n]?.[0] ?? "#5d93a5"};--b:${HUE[n]?.[1] ?? "#0f3042"};${at}">${art(n)}${inside}</button>`;
+const fig = (b, t) => `<figure>${b}<figcaption>${t}</figcaption></figure>`, pos = (r, b) => `position:absolute;right:${r}px;bottom:${b}px`;
+const glyph = { Meny: "M4 7h16M4 12h16M4 17h16", Lyd: "M11 5 6 9H3v6h3l5 4ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14", Fullskjerm: "M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6" };
+const seg = (l, v, on) => `<div class="row"><span>${l}</span><div class="seg" role="group" aria-label="${l}">${v.map((x, i) => `<button type="button" aria-pressed="${i === on}">${x}</button>`).join("")}</div></div>`;
+for (const c of $$(".corner")) c.innerHTML = Object.entries(glyph).map(([n, d]) => `<button type="button" class="k" aria-label="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join("");
+$(".rows").innerHTML = seg("Du er", ["Ridder", "Magiker"], 1) + seg("Antall lag", [2, 3, 4, 6, 8], 0) + seg("Spillere per lag", [1, 2, 4, 6], 2) + seg("Motstand", ["Lett", "Middels", "Vrien"], 1) + `<div class="go3"><button type="button" class="k go">Spill</button><button type="button" class="k">Spill sammen</button><button type="button" class="k">Trening</button></div>`;
+$(".rows").addEventListener("click", (e) => { const b = e.target.closest(".seg button"); if (b) for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(x === b)); });
+function paint() {
+  document.body.className = style; $("#about").innerHTML = ABOUT[style]; for (const b of $$(".pick")) b.setAttribute("aria-pressed", String(b.dataset.style === style || b.dataset.role === role));
+  const mage = role === "mage", [w, a1, a2, a3] = mage ? ["staff", "blink", "storm", "meteor"] : ["sword", "charge", "whirl", "leap"];
+  $("#held").textContent = `Nivå 7 · ${NAME[w]}`;
+  $("#hud").innerHTML = btn(w, 98, "", "", pos(22, 26)) + btn("shield", 74, "", "", pos(126, 20)) + btn(a1, 62, "", "", pos(119, 107)) + btn(a2, 62, "lit", "", pos(38, 137)) + btn(a3, 62, "lock", "<b>Nivå 10</b>", pos(97, 176));
+  $(".choose").innerHTML = style === "now" ? "" : (mage ? [["blink", "Flytt deg på et øyeblikk"], ["frost", "Gjør alle rundt deg trege"]] : [["charge", "Løp fram og slå til"], ["whirl", "Slå alle rundt deg"]]).map(([n, s]) => `<button type="button" class="k">${art(n)}<span><strong>${NAME[n]}</strong><small>${s}</small></span></button>`).join("");
+  $("#states").innerHTML = fig(btn(a2, 92), "ready") + fig(btn(a2, 92, "lit"), "just unlocked") + fig(btn(a2, 92, "wait", "<b>9</b>"), "waiting, 9 s") + fig(btn(a2, 92, "lock", "<b>Nivå 7</b>"), "not yet") + fig(btn("cancel", 92), "cancel the spell");
+  $("#all").innerHTML = Object.keys(NAME).map((n) => fig(btn(n, 140), NAME[n])).join("") + `<div class="line"></div>` + Object.keys(NAME).map((n) => btn(n, 62)).join("");
+}
+addEventListener("click", (e) => { const b = e.target.closest(".pick"); if (!b) return; style = b.dataset.style ?? style; role = b.dataset.role ?? role; history.replaceState(null, "", `?s=${style}`); paint(); });
+const fit = () => { for (const f of $$(".fit")) f.firstElementChild.style.zoom = f.clientWidth / 844; }; addEventListener("resize", fit); addEventListener("contextmenu", (e) => { if (e.target.closest(".b, .stage")) e.preventDefault(); }); paint(); fit();
+</script></body></html>
