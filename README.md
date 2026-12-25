@@ -11,6 +11,7 @@ Play as a knight or a mage. Two, three, four, six or eight teams of 1, 2, 4 or 6
 | Strike or cast | left button, Space or J | tap the attack button |
 | Guard | right button, Shift or K, held | shield button, held |
 | Special attacks | Q, R and F | the three small buttons over the attack button |
+| Placing one that falls on the ground | point and click; the key again, Escape or right button calls it off | drag from its button and let go, back onto it to call it off; or tap it, then the ground |
 | Take gear | E | tap the sign over the stand |
 | Menu / one step back | Escape | the three bars |
 
@@ -21,6 +22,8 @@ the great one. Each has a timer on its button, and one called off with guard cos
 | --- | --- | --- | --- |
 | Knight | *Charge* (8 s), or *Stand fast*: 60 % less harm for 3 s (14 s) | *Whirl*, all the way round (20 s), or *Earthquake*, a line ahead (18 s) | *Great leap* (60 s) |
 | Mage | *Blink* (9 s), or *Ring of frost*, slows everyone close (13 s) | *Firefall*, one marked circle (22 s), or *Fan of fire*, five bolts (15 s) | *Firestorm* (60 s) |
+
+**Training:** a courtyard with straw dummies and every weapon, at level 10, to try the special attacks in.
 
 **Playing together:** choose Play together. One makes a game and reads out its three pictures, the others tap them. Each has
 a screen of their own, on either side. The match does not stop for a menu. If somebody leaves, a bot takes their knight;

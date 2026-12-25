@@ -119,3 +119,13 @@ if (on("mage")) { const [easy, normal, hard] = ["easy", "normal", "hard"].map((s
 if (on("rules")) { const m = createMatch({ seed: 7, perTeam: 4, humans: [0], role: "mage", ticks: 1500, delve: 900 }), hand = (i) => ({ 0: { mx: Math.sin(i / 40), mz: Math.cos(i / 23), aim: i / 9, attack: i % 17 === 0, guard: i % 50 > 40, take: i % 11 === 0 } }); for (let i = 0; m.world.phase !== "over"; i++) m.step(hand(i));
   const r = replay(m.options, JSON.parse(JSON.stringify(m.log))); while (r.world.phase !== "over") r.step(); assert.equal(r.world.hash(), m.world.hash(), "the replay ends the same"); assert.equal(r.world.eventId, m.world.eventId); }
 if (on("rules")) console.log(JSON.stringify(v.stats));
+if (on("yard")) { // the training ground: straw stands still, falls, is put up again, and every special attack is soon back
+  for (const role of ["knight", "mage"]) for (const picks of [1, 2]) {
+    const m = createMatch({ seed: 3, maze: "yard", teams: 1, perTeam: 1, humans: [0], role, level: LEVEL.top, delve: 1e9, ticks: 1e9, countdown: 1 }), w = m.world, k = w.knights[0], seen = new Set(), straw = w.units.filter((u) => u.kind); let felled = 0, back = 0;
+    assert(straw.length > 8 && w.stands.every((s) => !w.map.blocked(s.x, s.z)) && !w.map.blocked(k.x, k.z), "everything stands on open ground");
+    for (let i = 0; i < 4000; i++) { const near = straw.filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - k.x, a.z - k.z) - Math.hypot(b.x - k.x, b.z - k.z))[0], d = near ? Math.hypot(near.x - k.x, near.z - k.z) : 0, aim = near ? Math.atan2(near.x - k.x, near.z - k.z) : 0, go = d > 1.6 ? 1 : 0;
+      for (const e of m.step({ 0: { mx: Math.sin(aim) * go, mz: Math.cos(aim) * go, aim, attack: i % 40 < 5, art: i % 90 === 60 ? 1 + ((i / 90) | 0) % 3 : 0, pick: i < 9 ? picks : 0, far: d } })) { if (e.who === 0) seen.add(e.weapon); if (e.type === "slain") felled++; if (e.type === "spawn" && e.who) back++; assert(e.whom !== 0 && e.type !== "gates" && e.type !== "end", "nothing there strikes back or ends"); } }
+    for (const a of k.arts) if (a !== "brace") assert(seen.has(a) || a === "blink", `${a} was used`); assert(felled > 5 && back >= felled - 10 && straw.every((o) => !o.alive || Math.hypot(o.x - o.home.x, o.z - o.home.z) < 6), "felled, and up again");
+  }
+  console.log("yard ok");
+}

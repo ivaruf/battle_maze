@@ -7,7 +7,8 @@
 import { createPaint } from "./paint.js";
 import { createArena } from "./arena.js";
 import { createKnights } from "./knights.js";
-import { Crowd, Geo, C } from "./kit.js";
+import { createSpells } from "./spells.js";
+import { Crowd } from "./kit.js";
 import { QUALITY_LEVELS, TEAMS, WEAPONS, ARMS } from "../config.js";
 
 const light = (e) => ["sword", "staff", "cudgel", "javelin"].includes(e.weapon);
@@ -23,7 +24,7 @@ export function createScene(canvas, map, level) {
 
   /* ---------- sparks and dust: one pool each, written over when full ---------- */
   const bits = new Float32Array(BITS * 11), m = new Float32Array(16); let next = 0; m[15] = 1; // x y z vx vy vz age life size kind hue
-  const quad = (name, mat) => { const q = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData(); v.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]; v.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; v.indices = [0, 1, 2, 0, 2, 3]; v.applyToMesh(q); q.material = mat; q.isPickable = false; q.alphaIndex = 9; return new Crowd(q, BITS); };
+  const quad = (name, mat, max = BITS) => { const q = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData(); v.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]; v.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; v.indices = [0, 1, 2, 0, 2, 3]; v.applyToMesh(q); q.material = mat; q.isPickable = false; q.alphaIndex = 9; return new Crowd(q, max); };
   const sparks = quad("sparks", paint.spark), dust = quad("dust", paint.blob), flare = quad("flare", paint.halo);
   const bit = (x, y, z, vx, vy, vz, life, size, kind, hue = 0) => { bits.set([x, y, z, vx, vy, vz, 0, life, size, kind, hue], next * 11); next = (next + 1) % BITS; };
   const HUES = [[1, 0.6, 0.2], [0.85, 0.75, 0.62], [0.72, 0.42, 1], [0.55, 0.85, 0.35], [1, 0.86, 0.45], [0.5, 0.82, 1], ...TEAMS.map((t) => t.rgb)]; // fire, dust, magic, earth, gold, ice, and from 6 on the sides
@@ -43,26 +44,7 @@ export function createScene(canvas, map, level) {
     sparks.flush(); dust.flush(); flare.flush();
   }
 
-  /* ---------- bolts: light in the caster's colour, more of it on the floor below, a wake behind ---------- */
-  const orb = quad("bolt", paint.orb), pool = quad("bolt-light", paint.blob); pool.mesh.alphaIndex = 2; let wake = 0;
-  const shaft = new Geo(); shaft.turned(6, [[-0.75, 0.024], [0.62, 0.028]], { c: [0.5, 0.33, 0.19] }); shaft.turned(4, [[0.6, 0.07], [0.72, 0.075], [0.95, 0.005]], { c: C.steel, metal: 0.8 }); const flying = new Crowd(shaft.mesh("flying", scene, paint.knight), 24);
-  function drawBolts(world, dt, time, part, sees) {
-    wake += dt; const puffs = wake > 0.022; if (puffs) wake = 0;
-    for (const b of world.bolts) {
-      const W = ARMS[b.weapon], hot = !!W.blast || !!W.fan, x = b.px + (b.x - b.px) * part, z = b.pz + (b.z - b.pz) * part; if (b.done || !sees(x, z)) continue;
-      if (W.thrown) { m[0] = b.dz * 1.15; m[1] = 0; m[2] = -b.dx * 1.15; m[4] = b.dx * 1.15; m[5] = 0; m[6] = b.dz * 1.15; m[8] = 0; m[9] = 1.15; m[10] = 0; m[12] = x; m[13] = 1.1; m[14] = z; flying.put(m, 1, 1, 1, 1); continue; }
-      const s = W.size * 2.1 * (1 + 0.07 * Math.sin(time * 40 + b.id * 2)), rgb = TEAMS[b.team].rgb, c = Math.cos(PITCH) * s, n = Math.sin(PITCH) * s;
-      m[0] = s; m[1] = m[2] = m[4] = m[8] = 0; m[5] = c; m[6] = n; m[9] = n; m[10] = -c; m[12] = x; m[13] = 1.05; m[14] = z; orb.put(m, ...rgb, W.cold ? 3 : hot ? 2 : 1);
-      m[0] = 1.5; m[1] = m[2] = m[4] = m[5] = 0; m[6] = 1.5; m[8] = 0; m[9] = 1; m[10] = 0; m[12] = x; m[13] = 0.06; m[14] = z; pool.put(m, ...rgb, 0.55);
-      if (puffs && dt) { bit(x - b.dx * 0.2, 1.05, z - b.dz * 0.2, b.dx * 2, 0, b.dz * 2, 0.26, s * 0.55, 3, (hot || W.cold) && Math.random() < 0.5 ? (hot ? 0 : 5) : 6 + b.team); if (W.blast || Math.random() < 0.35) bit(x, 1.05, z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.3, 0.05, 0, W.blast ? 0 : W.cold ? 5 : 6 + b.team); }
-    }
-    for (const b of world.zones) { // fire on its way down to a marked piece of ground
-      const small = b.weapon === "meteor"; if ((!small && b.weapon !== "storm") || b.t < 1 || b.t > b.wind || !sees(b.x, b.z)) continue; const q = Math.min(1, (b.wind - b.t + part) / b.wind), y = 1 + (1 - q) * 15, s = (0.9 + q * 0.7) * (small ? 0.65 : 1), x = b.x + (1 - q) * 3.4, z = b.z + (1 - q) * 5, rgb = TEAMS[b.team].rgb;
-      m[0] = s; m[1] = m[2] = m[4] = m[8] = 0; m[5] = Math.cos(PITCH) * s; m[6] = m[9] = Math.sin(PITCH) * s; m[10] = -Math.cos(PITCH) * s; m[12] = x; m[13] = y; m[14] = z; orb.put(m, ...rgb, 2); if (puffs && dt) bit(x, y, z, 0.6, 2, 1, 0.34, s * 0.8, 3, Math.random() < 0.7 ? 0 : 6 + b.team);
-      m[0] = (1.2 + q * 3) * (small ? 0.7 : 1); m[5] = 0; m[6] = m[0]; m[9] = 1; m[10] = 0; m[12] = b.x; m[13] = 0.065; m[14] = b.z; pool.put(m, 1, 0.55, 0.15, q * 0.6);
-    }
-    orb.flush(); pool.flush(); flying.flush();
-  }
+  const spells = createSpells(scene, paint, { quad, bit, burst, ring }), held = { x: 0, z: 0, art: "", sent: false }; let placing = false, panX = 0, panZ = 0; // held: where the place being looked for is drawn
 
   /* ---------- a new level: a shaft of gold that goes with whoever earned it, a ring over the floor, sparkles rising ---------- */
   const shine = quad("shaft", paint.shaft), wave = quad("wave", paint.wave), rises = []; wave.mesh.alphaIndex = 2; const GOLD = [1, 0.72, 0.12], RISE = 1.7;
@@ -80,14 +62,14 @@ export function createScene(canvas, map, level) {
   const v0 = new BABYLON.Vector3(), id = BABYLON.Matrix.Identity(), out = new BABYLON.Vector3();
   return {
     engine, scene,
-    show(world) { stage = world; rises.length = 0; knights?.dispose(); knights = createKnights(scene, paint, world, world.stands); snap = true; },
+    show(world) { stage = world; rises.length = 0; spells.clear(); knights?.dispose(); knights = createKnights(scene, paint, world, world.stands); snap = true; },
     /** another maze: everything the old one was made of goes */
     remap(next) { const old = new Set(arena.made); map = next; for (const x of old) x.dispose(); arena = createArena(scene, paint, map); snap = true; },
     quality(l) { level = l; scale(); },
     resize() { scale(); engine.resize(); },
     /** confirmed events only: nothing here is drawn for a swing that might have landed */
     event(e, mine, shown = true) {
-      knights.event(e); if (!shown) return; const me = e.who === mine || e.whom === mine;
+      knights.event(e); if (!shown) return; if (e.who !== undefined && stage.units[e.who].team >= 0) spells.event(e, TEAMS[stage.units[e.who].team].rgb); const me = e.who === mine || e.whom === mine;
       if (e.type === "hit") { burst(e.x, 1.05, e.z, e.yaw, light(e) ? 16 : 26, light(e) ? 6.5 : 8.5); if (me) shake = Math.max(shake, e.whom === mine ? 0.3 : light(e) ? 0.14 : 0.26); }
       if (e.type === "block") { burst(e.x, 1.1, e.z, e.yaw + Math.PI, 12, 5, 4); if (me) shake = Math.max(shake, 0.12); }
       if (e.type === "parry") { burst(e.x, 1.15, e.z, e.yaw + Math.PI, 30, 9, 4); bit(e.x, 1.15, e.z, 0, 0, 0, 0.24, 2.6, 2, 4); if (me) shake = Math.max(shake, 0.22); }
@@ -114,14 +96,15 @@ export function createScene(canvas, map, level) {
     /** a place in the world as css pixels */
     project(x, y, z) { v0.set(x, y, z); const s = engine.getHardwareScalingLevel(); BABYLON.Vector3.ProjectToRef(v0, id, scene.getTransformMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()), out); out.x *= s; out.y *= s; return out; },
     mind: (i) => knights.mind[i],
-    /** view: { mine, aim, ax, az, sees, attract, win } */
+    /** view: { mine, aim, ax, az, sees, attract, win, spell: the place being looked for (input.js, target) } */
     frame(dt, time, part, view) {
       knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot, cx, cz, view.slip);
+      const q = view.spell; if (q) { const e = q.soft && placing ? 1 - Math.exp(-dt * 16) : 1; held.x += (q.x - held.x) * e; held.z += (q.z - held.z) * e; held.art = q.art; held.sent = q.sent; } placing = !!q;
       const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
-      if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else (tx = wide > 1.1 ? -4.5 : 0), (tz = wide > 1.1 ? 0 : -8.5), (td = wide > 1 ? 27 : 30), (shake = 0); // behind a menu the camera stands still over the arena
+      if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (panX += ((q?.drag ? (q.x - hero.x) * 0.4 : 0) - panX) * (1 - Math.exp(-dt * 6))), (panZ += ((q?.drag ? (q.z - hero.z) * 0.5 : 0) - panZ) * (1 - Math.exp(-dt * 6))), (tx += panX), (tz += panZ), /* a thumb can point further than the screen shows: the picture follows */ (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else (tx = wide > 1.1 ? -4.5 : 0), (tz = wide > 1.1 ? 0 : -8.5), (td = wide > 1 ? 27 : 30), (shake = 0); // behind a menu the camera stands still over the arena
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
       const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
-      arena.look(hero, stage.shut, dt); drawBolts(stage, dt, time, part, view.open); drawRises(dt); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
+      arena.look(hero, stage.shut, dt); spells.frame(stage, knights.mind, dt, time, part, view.open, placing ? held : null, view.mine === null ? null : stage.knights[view.mine].team, view.mine === null ? null : TEAMS[stage.knights[view.mine].team].rgb); drawRises(dt); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
     },
   };
 }

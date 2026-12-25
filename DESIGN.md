@@ -74,7 +74,8 @@ Ivar asked: one host over WebRTC like the arcade, or more ambitious? The connect
 
 Measured on a made-up network, hands moved by a script, no person: 10 to 30 ms each way, a press is settled after 133 ms; 45 to 80 ms and
 3 % lost, 264 ms; 60 to 220 ms and 15 % lost, 417 ms and 4.9 KB/s to each guest. Your own knight was moved at most 6 cm at p99. Two
-real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerprint ever differed. Never tried: two phones, two networks, the relay.
+real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerprint ever differed. Played by Ivar and family on two devices, 5G and
+Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay knowingly.
 
 ## More than two teams (v0.7.0)
 
@@ -86,10 +87,25 @@ real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerpr
 - **Gold means growth, steel means guard** (v0.8.1). A new level is a shaft of gold, a ring over the floor and a bell; everyone who sees you
   sees the light, only you hear it. The guard bar is steel with a shield and notches, so it is never taken for experience.
 - **Icons are painted, each attack with a button colour of its own** (`HUE`), so the hand learns fire from ice.
-- **The warning** is nearly solid and fills outwards from the opponent; full is when the blow falls. Your own side's
-  marks keep their team colour and stay fainter.
+- **The warning** is nearly solid and fills outwards from the opponent; full is when the blow falls. A seal of runes lies over it
+  as lines alone, so red stays red. Your own side's marks are seals with a dark ground.
 - Checked in `sim-smoke teams` (40 mazes for each count, matches replayed to the same end) and `net-smoke sides`. Bot matches
   say nothing of how 8 x 4 feels, no phone has been measured with 32 fighters, and it is no networked player count.
+
+## Placing a spell, and how magic looks (v0.9.0)
+
+- **What falls on a place is placed first** (firefall, firestorm, great leap; Ivar, after Pokémon Unite). Mouse: the seal follows the pointer
+  until a click. Touch: drag from the button and let go, back onto the button to call it off; or tap the button, then the ground.
+  Meanwhile the button is a red cross. Escape, the right mouse button or the key again call it off too. All of it is in
+  `input.js`: the match hears a press, a direction and a distance as before, so the rules and old devices are untouched.
+- **What is shown is what falls**: the seal stops at the end of the reach and before stone, by the same sum as `mark()`.
+- **Magic has bodies** (`render/spells.js`): a cut crystal, a splinter of ice, fire with a tail, burning rock; seals that
+  turn, frost that grows, scorched ground that cools. The outside of a tail and the band of a seal are always the side's colour.
+
+## The training ground (v0.9.0)
+
+`sim/yard.js`: a round courtyard, level 10, straw dummies in a crowd, in a row and alone, every weapon on a stand. The ordinary rules, but
+special attacks are back in 2 s. Numbers show what a blow did. You can change role, or choose your attacks again. Alone only.
 
 ## Special attacks (v0.6.0)
 
@@ -101,8 +117,7 @@ real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerpr
   The firestorm is ten falls in 3 s: the first where you point, the rest around it.
 - **The time starts when the blow is let go**, so one called off with guard, or knocked out of your hands, is not lost.
 - **Firefall is the mage's answer to a group.** The mark lies on the ground 0.8 s before it burns, enough to run out of
-  from the middle. A wall between you and the middle of it shelters you, and so does a raised guard. With a mouse it lands where you point, on a
-  touch screen on whoever you face, a little ahead if they run.
+  from the middle. A wall between you and the middle of it shelters you, and so does a raised guard. It falls where you put it (below).
 - **Bots use them, and run from a mark.** On Easy they seldom do.
 
 4 v 4 on Medium with bots: 47 defeats a match, 75 % in the arena, sides 8-6 over 14 matches. Over 42 matches a special attack made the last blow in about four of ten

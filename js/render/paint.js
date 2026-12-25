@@ -4,11 +4,11 @@
  * once by arena.js, and knights carry a contact shadow each.
  */
 export const SUN = [-0.5, 0.74, 0.44];
+const NOISE = `float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }`;
 const COMMON = `
   const vec3 SUN = normalize(vec3(${SUN.join(",")}));
-  float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
-  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-  float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y*2., 4.), b = mod(q.x*3. + q.y, 4.); return (a*4. + b + .5) / 16.; }
+  ${NOISE}  float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y*2., 4.), b = mod(q.x*3. + q.y, 4.); return (a*4. + b + .5) / 16.; }
   #ifdef FOG
   // what your knight sees (sight.js): 1 in the open, 0 behind stone. past lets a wall's own top count as seen
   uniform sampler2D sight; uniform vec3 hero; uniform float open;
@@ -129,8 +129,27 @@ const GLOW_V = `precision highp float; attribute vec3 position; attribute vec2 u
 const GLOW = {
   blob: `float r = length(vU*2.-1.); gl_FragColor = vec4(vTint.rgb, vTint.a*smoothstep(1.,.15,r));`,
   halo: `float r = length(vU*2.-1.); gl_FragColor = vec4(vTint.rgb, vTint.a*pow(max(1.-r,0.),2.2));`,
-  // a bolt: white at the heart, the caster's colour round it, a dark rim so it stands out on pale stone; a > 1 burns orange inside, a > 2 is ice
-  orb: `float r = length(vU*2.-1.), hot = step(1.5, vTint.a), ice = step(2.5, vTint.a); vec3 heart = mix(vec3(1.), vec3(1.,.86,.4), hot-ice), mid = mix(mix(vTint.rgb, vec3(1.), .35), mix(vec3(1.,.5,.1), vec3(.3,.78,1.), ice), hot); vec3 c = mix(heart, mid, smoothstep(.12,.36,r)); c = mix(c, vTint.rgb, smoothstep(.34,.52,r)); c = mix(c, vTint.rgb*.35, smoothstep(.54,.64,r)); gl_FragColor = vec4(c, (1.-smoothstep(.64,.7,r)) + .35*step(.64,r)*pow(max(1.-r,0.)/.36,1.5));`,
+  // a circle of runes (spells.js). a: which one of four, +4 for its lines alone, and after the point how strong. The band turns one way, the figure the other
+  seal: `float n = floor(vTint.a), k = fract(vTint.a), bare = step(3.5, n); n = mod(n, 4.); vec2 p = vU*2.-1.; float r = length(p); if (r > 1.) discard;
+    vec2 at = vec2(mod(n, 2.), 1. - floor(n/2.)); float s = n > 2.5 ? .08 : .3, a = time*s, b = -time*s*1.7; vec2 q = mat2(cos(a),sin(a),-sin(a),cos(a))*p, w = mat2(cos(b),sin(b),-sin(b),cos(b))*p;
+    vec2 U = (at + q*.5+.5)*.5, V = (at + w*.5+.5)*.5; float band = texture2D(runes, U).r, fig = texture2D(runes, V).g, haze = texture2D(runes, U, 4.).r + texture2D(runes, V, 4.).g;
+    float beat = .8 + .2*sin(atan(p.x,p.y)*3. - time*4.), line = max(band, fig); vec3 magic = n < .5 ? vec3(1.,.56,.12) : n < 1.5 ? vec3(.45,.86,1.) : vec3(1.,.8,.32);
+    vec3 c = mix(vTint.rgb, mix(vTint.rgb, magic, 1.-bare), step(r, .7)); c = mix(c, c*c, .45)*1.15; vec3 lit = mix(c, vec3(1.), line*.38*beat);
+    float disc = n > 2.5 ? .5*smoothstep(.85,.88,r)*(1.-smoothstep(.96,1.,r)) : .5*(1.-smoothstep(.9,.99,r))*(.75+.25*r); disc *= 1.-bare; float glow = clamp(max(line, haze*1.7*beat), 0., 1.);
+    gl_FragColor = vec4(mix(c*.16, lit, glow), min(1., k*1.15)*max(glow, disc));`,
+  // something that flies, head at the right with its tail behind. a: 1 magic, 2 fire, 3 frost, and after the point how much of it is left. The outside is the caster's side
+  comet: `float n = floor(vTint.a), k = fract(vTint.a); vec2 p = vec2(vU.x*6.-3., vU.y*2.-1.); float d = length(p-vec2(2.,0.)), t = clamp((2.-p.x)/5., 0., 1.), ahead = smoothstep(2.35, 2., p.x);
+    float f = noise(vec2(p.x*1.5+time*13., p.y*2.6+n*7.))*.65 + noise(vec2(p.x*3.4+time*21., p.y*5.5))*.35, w = mix(.72, .1, t), y = p.y + (f-.5)*1.3*t; float tail = smoothstep(w, w*.12, abs(y))*pow(1.-t, .8)*ahead, heat;
+    if (n < 1.5) { float o = time*22.+p.x*3.2, thin = .15*(1.-t)+.03; heat = tail*.42 + ahead*(1.-t)*.75*(smoothstep(thin,0.,abs(p.y-sin(o)*.5*(1.-t*.5))) + smoothstep(thin,0.,abs(p.y+sin(o)*.5*(1.-t*.5)))); heat = max(heat, .8*(1.-smoothstep(.15,.7,d))); }
+    else if (n < 2.5) heat = max(tail*(.45+.85*f), (1.-smoothstep(.12,.82,d+(f-.5)*.3))*1.1);
+    else heat = max(tail*(.2+.75*smoothstep(.45,.75,f)), .6*(1.-smoothstep(.1,.75,d)));
+    heat *= smoothstep(0., .5, k + heat*.5)*min(1., k*1.6); vec3 mid = n < 1.5 ? mix(vTint.rgb, vec3(1.), .3) : n < 2.5 ? vec3(1.,.4,.05) : vec3(.35,.78,1.), hot = n < 1.5 ? vec3(1.) : n < 2.5 ? vec3(1.,.83,.3) : vec3(.88,.98,1.);
+    vec3 c = mix(vTint.rgb*.55, vTint.rgb, smoothstep(.12,.26,heat)); c = mix(c, mid, smoothstep(.28,.42,heat)); c = mix(c, hot, smoothstep(.5,.75,heat)); c = mix(c, vec3(1.,1.,.93), smoothstep(.85,1.05,heat)); gl_FragColor = vec4(c, smoothstep(.1,.28,heat));`,
+  // what is left on the ground. a: 0 burnt, with embers going out in the cracks, 1 frost, 2 broken stone; r: a number of its own
+  scorch: `float n = floor(vTint.a), k = fract(vTint.a); vec2 p = vU*2.-1., q = p*3.2 + vTint.r*37.; float r = length(p), g = noise(q)*.6+noise(q*2.3)*.4, edge = 1.-smoothstep(.55,.95,r+(g-.5)*.6), vein = abs(noise(q*1.5+9.)-.5)+.35*abs(noise(q*3.7)-.5), fade = smoothstep(0.,.45,k);
+    if (n < .5) { float ember = smoothstep(.09,.0,vein)*smoothstep(.25,1.,k)*(1.-r*.6); gl_FragColor = vec4(mix(vec3(.1,.055,.045), mix(vec3(1.,.3,.03), vec3(1.,.85,.35), ember), ember), edge*fade*max(.78*(1.-r*.35), ember)); }
+    else if (n < 1.5) { float a = atan(p.x,p.y), fern = smoothstep(.16,.0,abs(fract(a*2.546+g*.8)-.5)*r)*.7 + smoothstep(.07,.0,vein); gl_FragColor = vec4(mix(vec3(.56,.83,.95), vec3(1.), clamp(fern,0.,1.)), edge*fade*(.5+.4*clamp(fern,0.,1.))); }
+    else { float a = atan(p.x,p.y)+(g-.5)*.9, crack = smoothstep(.05,.02,abs(fract(a*1.432)-.5)*r)*step(.06,r) + smoothstep(.05,.02,vein)*.8; gl_FragColor = vec4(vec3(.13,.085,.06), edge*fade*clamp(max(crack*.9, .3*(1.-r)),0.,1.)); }`,
   // a new level: a shaft of gold standing on the floor (.a = how much of it is left), and the ring that runs out from its foot
   shaft: `float x = abs(vU.x*2.-1.), y = vU.y, k = vTint.a; float body = smoothstep(1.,.4,x), heart = smoothstep(.45,0.,x), foot = .09*x*x; float rays = .84+.16*cos(x*19.); gl_FragColor = vec4(mix(vTint.rgb, vec3(1.,.93,.5), heart*.85), min(1., k*body*rays*smoothstep(foot,foot+.09,y)*(1.-y*y)*1.25));`,
   wave: `float r = length(vU*2.-1.); float edge = smoothstep(.7,.93,r)*(1.-smoothstep(.93,1.,r)); gl_FragColor = vec4(mix(vTint.rgb, vec3(1.,.97,.8), smoothstep(.86,.93,r)*.6), vTint.a*(edge + .22*(1.-smoothstep(.6,1.,r))));`,
@@ -160,8 +179,8 @@ export function createPaint(scene) {
   };
   out.flag.backFaceCulling = false;
   for (const [k, body] of Object.entries(GLOW)) {
-    const m = (out[k] = make(`bmGlow_${k}`, GLOW_V, `precision highp float; varying vec2 vU; varying vec4 vTint; void main(){ ${body} }`, ["position", "uv", "tint"], []));
-    m.backFaceCulling = false; m.needAlphaBlending = () => true; m.disableDepthWrite = true; m.alphaMode = k === "blob" || k === "ring" || k === "sweep" || k === "orb" || k === "shaft" || k === "wave" ? BABYLON.Constants.ALPHA_COMBINE : BABYLON.Constants.ALPHA_ADD;
+    const m = (out[k] = make(`bmGlow_${k}`, GLOW_V, `precision highp float; varying vec2 vU; varying vec4 vTint; uniform float time; ${k === "seal" ? "uniform sampler2D runes;" : ""} ${NOISE} void main(){ ${body} }`, ["position", "uv", "tint"], [], [], k === "seal" ? ["runes"] : []));
+    m.backFaceCulling = false; m.needAlphaBlending = () => true; m.disableDepthWrite = true; m.alphaMode = k === "halo" || k === "spark" ? BABYLON.Constants.ALPHA_ADD : BABYLON.Constants.ALPHA_COMBINE;
   }
   const screen = new BABYLON.Vector2(1, 1), hero = new BABYLON.Vector3(0, 0, 0);
   out.frame = (time, camera, engine, hx, hz, open) => {

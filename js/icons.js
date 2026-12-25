@@ -49,9 +49,10 @@ const DRAWN = {
   storm: `<ellipse cx="19" cy="39" rx="17" ry="6.500" fill="#5b1712"/><ellipse cx="19" cy="39" rx="10" ry="3.500" fill="#ff8a2b" stroke="none"/>` + comet(19, 27, 1.08),
   fan: [-50, -25, 0, 25, 50].map((a) => tilt(a, flame(24, 15, a ? 0.56 : 0.72), 24, 45)).join("") + `<circle cx="24" cy="43" r="3.500" fill="#fff3c9"/>`,
   meteor: comet(32, 15, 0.56) + comet(10, 20, 0.5) + comet(24, 36, 0.86),
+  cancel: tilt(45, p("M19 3H29V19H45V29H29V45H19V29H3V19H19Z", "#fff3e0") + soft("M24 5H27V21H43V27H27V43H24Z", "#f3b9a6")),
   none: p("M24 3 30 17 45 18.500 33.500 28.500 37 43.500 24 35.500 11 43.500 14.500 28.500 3 18.500 18 17Z", GOLD) + soft("M24 6 29 18 42 19.500 32.500 28 35 40.500 24 34Z", GOLD2),
   heart: p("M24 43C8 31 4 24 4 16.500A10.500 10.500 0 0 1 24 12 10.500 10.500 0 0 1 44 16.500C44 24 40 31 24 43Z", "#5fdc8b") + soft("M12 11A6 6 0 0 0 8.500 17C10 14 12 12.500 15.500 12Z", "#e2ffe9"),
 };
 /** [light, dark] of the button it sits on */
-export const HUE = { sword: ["#ffe9b4", "#d58a24"], axe: ["#ffe9b4", "#d58a24"], mace: ["#ffe9b4", "#d58a24"], staff: ["#c9b5ff", "#5b3fb0"], ember: ["#ffc08a", "#b8371c"], ice: ["#c8f3ff", "#2476ad"], charge: ["#ffd08a", "#c25a17"], brace: ["#a9d4ff", "#2f5f9e"], whirl: ["#9ff0dd", "#1c7f7a"], quake: ["#cfe08a", "#5d7a24"], leap: ["#ffb0c4", "#a3234c"], blink: ["#d9c2ff", "#5a2fae"], frost: ["#bdf0ff", "#1f79b8"], storm: ["#ffb98f", "#a52c16"], fan: ["#ffe08a", "#c0511a"], meteor: ["#ff9d8a", "#7c1220"], none: ["#8fb3c4", "#274a5c"] };
+export const HUE = { sword: ["#ffe9b4", "#d58a24"], axe: ["#ffe9b4", "#d58a24"], mace: ["#ffe9b4", "#d58a24"], staff: ["#c9b5ff", "#5b3fb0"], ember: ["#ffc08a", "#b8371c"], ice: ["#c8f3ff", "#2476ad"], charge: ["#ffd08a", "#c25a17"], brace: ["#a9d4ff", "#2f5f9e"], whirl: ["#9ff0dd", "#1c7f7a"], quake: ["#cfe08a", "#5d7a24"], leap: ["#ffb0c4", "#a3234c"], blink: ["#d9c2ff", "#5a2fae"], frost: ["#bdf0ff", "#1f79b8"], storm: ["#ffb98f", "#a52c16"], fan: ["#ffe08a", "#c0511a"], meteor: ["#ff9d8a", "#7c1220"], cancel: ["#ff8f7a", "#a1160f"], none: ["#8fb3c4", "#274a5c"] };
 export const pic = (name) => `<svg class="pic" viewBox="0 0 48 48" aria-hidden="true">${DRAWN[name]}</svg>`;

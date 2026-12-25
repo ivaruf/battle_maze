@@ -13,6 +13,7 @@ import { DT, HZ, TEAMS, SIZES, KNIGHT, WEAPONS, ARMS, ARTS, ROLES, LEVEL, MATCH,
 import { pic, mark, HUE } from "./icons.js";
 import { t, getLang, setLang, paintStatic } from "./i18n.js";
 import { createMatch, theMap } from "./sim/match.js";
+import { afresh } from "./sim/yard.js";
 import { inSight, seesPoint } from "./sim/sight.js";
 import { createScene } from "./render/scene.js";
 import { createOverlay } from "./render/overlay.js";
@@ -31,10 +32,11 @@ const number = (k, d) => { const v = parseInt(new URLSearchParams(location.searc
 const load = (k, d, ok) => { try { const v = localStorage.getItem(`battle_maze.${k}.v1`); return ok(v) ? v : d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(`battle_maze.${k}.v1`, v); } catch { /* not remembered */ } };
 const pick = { size: load("size", "4", (v) => ["1", "2", "4", "6"].includes(v)), teams: load("teams", "2", (v) => ["2", "3", "4", "6", "8"].includes(v)), role: load("role", "knight", (v) => ["knight", "mage"].includes(v)), skill: load("skill", "normal", (v) => ["easy", "normal", "hard"].includes(v)), get name() { return clean($("name").value) || $("name").placeholder; } };
 let maze = number("maze", 1 + Math.floor(Math.random() * 9999)), teams = +pick.teams, map = theMap(maze, teams), chart = createChart($("chart"), map); const level = savedLevel(), scene = createScene($("view"), map, level), over = createOverlay($("over")), audio = createAudio();
-const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2"), $("art3")], picks: [$("pick1"), $("pick2")] });
+const input = createInput({ canvas: $("view"), touch: $("touch"), stick: $("stick"), attack: $("attack"), guard: $("guard"), take: $("take"), arts: [$("art1"), $("art2"), $("art3")], picks: [$("pick1"), $("pick2")], ground: () => map,
+  ready: (n) => { const m = me(), W = ARTS[m?.arts[n]]; return m?.alive && match.world.phase === "fight" && W?.range && W.delay && !m.cool[n] ? m.arts[n] : null; } }); // the ones that fall on a place
 const governor = createGovernor(level, (l) => scene.quality(l)), asked = number("seed", null);
 
-let match, mine = null, mode = "title", paused = false, acc = 0, time = 0, record = [], endAt = 0, toastAt = 0, foe = null, shot = null, seenBy = new Set(), names = [], net = null;
+let match, mine = null, mode = "title", paused = false, acc = 0, time = 0, record = [], endAt = 0, toastAt = 0, foe = null, shot = null, seenBy = new Set(), names = [], net = null, drill = false, home = maze; // drill: in the training ground (js/sim/yard.js). home: the maze to go back to
 
 /** go: how a match with others starts, from js/net/room.js */
 function begin(human, go = null) {
@@ -44,14 +46,14 @@ function begin(human, go = null) {
     net = { session, seats: go.seats }; match = session.match; names = crew(match.world.knights, go.options.seed, go.names);
     over.names = Object.fromEntries(go.seats.filter((q) => q !== mine).map((q) => [q, names[q]])); record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0; return;
   }
-  if (human) remaze(maze, +pick.teams); over.names = {}; const seed = asked ?? (Math.random() * 2 ** 31) | 0;
-  match = createMatch({ seed, maze, teams, perTeam: human ? +pick.size : Math.min(5, Math.ceil(16 / teams)), skill: human ? pick.skill : "normal", humans: human ? [0] : [], role: pick.role, ...(human ? {} : { ticks: 1e7, delve: 0, countdown: 1, level: 5 }) });
+  if (human) drill ? remaze("yard", 1) : remaze(home, +pick.teams); over.names = {}; const seed = asked ?? (Math.random() * 2 ** 31) | 0;
+  match = createMatch(human && drill ? { seed, maze, teams, perTeam: 1, humans: [0], role: pick.role, level: LEVEL.top, delve: 1e9, ticks: 1e9, countdown: 1 } : { seed, maze, teams, perTeam: human ? +pick.size : Math.min(5, Math.ceil(16 / teams)), skill: human ? pick.skill : "normal", humans: human ? [0] : [], role: pick.role, ...(human ? {} : { ticks: 1e7, delve: 0, countdown: 1, level: 5 }) });
   mine = human ? 0 : null; record = []; acc = 0; foe = shot = null; seenBy.clear(); stop = 0; names = crew(match.world.knights, seed, human ? { 0: pick.name } : {});
   if (!human) for (let i = 0; i < 420; i++) match.step(); // the start screen opens on a fight already going, in the arena, where its camera stands
   scene.show(match.world); over.clear(); chart.clear(); governor.hold(); endAt = 0;
 }
 /** another maze, or the same number for another count of sides */
-function remaze(n, sides = teams) { if (n === maze && sides === teams) return; maze = n; teams = sides; map = theMap(n, sides); chart = createChart($("chart"), map); scene.remap(map); if (mode === "title") begin(false); }
+function remaze(n, sides = teams) { if (n === maze && sides === teams) return; if (n !== "yard") home = n; maze = n; teams = sides; map = theMap(n, sides); chart = createChart($("chart"), map); scene.remap(map); if (mode === "title") begin(false); }
 const who = (id) => (id === mine ? t("you") : match.world.units[id].kind ? t(`a.${match.world.units[id].kind}`) : names[id]), me = () => (mine === null ? null : match.world.knights[mine]);
 const live = () => mode === "play" && !paused;
 
@@ -71,6 +73,7 @@ function handle(e) {
   if (e.type === "cast" && !ARMS[e.weapon].thrown) audio.play("cast", hush);
   if (e.type === "burst" && !ARMS[e.weapon].thrown && e.weapon !== "blink") { const [cue, gain, rate] = FALLS[e.weapon] ?? [ARMS[e.weapon].blast ? "fire" : "bolt", 0.8, 1]; audio.play(cue, { at, gain, rate }); }
   if (e.type === "hit") audio.play(ARMS[e.weapon].speed && !ARMS[e.weapon].thrown ? "bolt" : ["sword", "cudgel", "javelin"].includes(e.weapon) ? "hit" : "hit-heavy", hush);
+  if (drill && e.type === "hit" && e.who === mine) over.gain(e.x, e.z, e.damage); // what a blow is worth
   if (e.type === "block") audio.play("block", hush);
   if (e.type === "parry") { audio.play("parry", hush); if (e.whom === mine) say(t(e.back ? "returned" : "parried"), "good"); }
   if (my && WEIGHT[e.type]) { const small = [e.who, e.whom].some((i) => match.world.units[i]?.kind && match.world.units[i].kind !== "captain"); stop = Math.max(stop, small ? 0.018 : ARMS[e.weapon].speed && e.whom !== mine && e.type !== "defeat" ? 0.02 : WEIGHT[e.type]); if (input.fingers) navigator.vibrate?.(e.whom === mine ? 30 : 15); }
@@ -86,7 +89,7 @@ function handle(e) {
     audio.play("defeat", hush); paintScores();
     if (e.whom === mine) say(match.world.units[e.by[0]].alive || match.world.units[e.by[0]].kind ? t("fell", who(e.by[0])) : t("both", who(e.by[0])), "bad"); else if (e.by.includes(mine)) { say(t("felled", who(e.whom)), "good"); audio.play("point"); }
   }
-  if (e.type === "start") { audio.play("start"); $("call-big").textContent = t("go"); $("call").classList.add("go"); setTimeout(() => show("call", false), 700); }
+  if (e.type === "start" && !drill) { audio.play("start"); $("call-big").textContent = t("go"); $("call").classList.add("go"); setTimeout(() => show("call", false), 700); }
   if (e.type === "end") { audio.play("end"); audio.bed("menu"); endAt = 2.1; input.enable(false); show("take", false); scene.fanfare(e.winner); const won = e.winner === me().team; setTimeout(() => audio.play(e.winner === null || won ? "win" : "lose"), 1100); $("call-top").textContent = ""; $("call-tip").textContent = ""; $("call-big").textContent = verdict(); $("call").className = "go"; show("call", true); }
 }
 const verdict = () => { const w = match.world.result.winner; return w === null ? t("draw") : w === me().team ? t("won") : t("win", t(TEAMS[w].key)); };
@@ -103,9 +106,9 @@ function tick() {
   const w = match.world, m = me(); let hand = null;
   if (m) {
     shot = w.bolts.find((b) => { const x = m.x - b.x, z = m.z - b.z; return b.team !== m.team && x * b.dx + z * b.dz > 0 && Math.abs(x * b.dz - z * b.dx) < 1; }) ?? null;
-    if (++beat % 3 === 0) { inSight(w, m, seenBy, w.live); chart.learn(w, m); foe = null; const W = WEAPONS[m.weapon]; let bd = W.speed ? 15 : ARTS[m.using]?.delay ? 10 : 5; const px = W.speed && !input.fingers ? input.pointer(scene, m) : null; for (const k of w.live) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const l = Math.hypot(k.x - m.x, k.z - m.z), d = px === null ? l - (k.state === "windup" ? 1.5 : 0) : l > 15 ? 99 : turned(Math.atan2(k.x - m.x, k.z - m.z), px) * 20; if (d < bd) (bd = d), (foe = k); }
-      if (foe && W.speed) { const s = Math.hypot(foe.x - m.x, foe.z - m.z) / W.speed + (m.state === "windup" ? m.t : W.windup) * DT * 0.7; foe = { x: foe.x + foe.vx * s, z: foe.z + foe.vz * s, far: true }; } } // a bolt is helped to where they will be
-    hand = input.intent(input.aim(scene, m, foe, shot), input.far(scene, m)); audio.listen(m.x, m.z, map.clear);
+    if (++beat % 3 === 0) { inSight(w, m, seenBy, w.live); chart.learn(w, m); foe = null; const W = WEAPONS[m.weapon]; let bd = input.spell ? ARTS[input.spell].range : W.speed ? 15 : ARTS[m.using]?.delay ? 10 : 5; const px = W.speed && !input.fingers ? input.pointer(scene, m) : null; for (const k of w.live) if (k.team !== m.team && k.alive && seenBy.has(k.id)) { const l = Math.hypot(k.x - m.x, k.z - m.z), d = px === null ? l - (k.state === "windup" ? 1.5 : 0) : l > 15 ? 99 : turned(Math.atan2(k.x - m.x, k.z - m.z), px) * 20; if (d < bd) (bd = d), (foe = k); }
+      if (foe && (W.speed || input.spell)) { const A = ARTS[input.spell], s = A ? (A.windup + A.delay) * DT * 0.5 : Math.hypot(foe.x - m.x, foe.z - m.z) / W.speed + (m.state === "windup" ? m.t : W.windup) * DT * 0.7; foe = { x: foe.x + foe.vx * s, z: foe.z + foe.vz * s, far: true }; } } // a bolt is helped to where they will be
+    input.follow(scene, m, foe); hand = input.intent(input.aim(scene, m, foe, shot), input.far(m)); audio.listen(m.x, m.z, map.clear);
     if (w.phase === "countdown" && w.countdown % HZ === 0) { audio.play("tick"); }
     if (w.phase === "fight" && w.shut && w.delve <= 10 * HZ && w.delve % HZ === 0) { audio.play("tick", { gain: 1.1 }); if (w.delve === 10 * HZ) say(t("soon"), "good"); }
     if (w.phase === "fight" && w.left <= 10 * HZ && w.left % HZ === 0) { audio.play("tick", { gain: 1.1 }); if (w.left === 10 * HZ) say(t("last"), "good"); }
@@ -127,12 +130,13 @@ const tip = () => t(`tip.${input.fingers ? "touch" : "keys"}${me()?.role === "ma
 function dress(b, name) { b.querySelector(".at").innerHTML = pic(name); b.style.setProperty("--a", HUE[name][0]); b.style.setProperty("--b", HUE[name][1]); }
 function paintGear() { const m = me(); if (!m) return; const slot = (k) => `<span>${pic(k)}${t(k)}</span>`; const mage = m.role === "mage", b = $("attack"); dress(b, m.weapon); b.title = t(mage ? "cast" : "attack"); b.setAttribute("aria-label", b.title); $("gear").innerHTML = slot(m.weapon) + (m.shield ? slot("shield") : ""); }
 const arts = [$("art1"), $("art2"), $("art3")].map((b) => ({ b, num: b.querySelector("b"), was: "" }));
-/** the special attacks: from which level, not chosen yet, how long until the next, or ready */
+let shown = false; // how to place a spell has been told, once a visit
+/** the special attacks: from which level, not chosen yet, how long until the next, ready, or the way out of placing one */
 function paintArts(m) {
   arts.forEach((a, n) => {
-    const two = ROLES[m.role].arts[n], name = m.arts[n] ?? (two.length > 1 ? "none" : two[0]), W = ARTS[name], open = !!m.arts[n], left = m.cool[n], now = !open ? "locked" : left > 0 ? "waiting" : "ready", key = `${name} ${now} ${getLang()}`; a.b.style.setProperty("--k", W ? left / W.cool : 0);
+    const two = ROLES[m.role].arts[n], name = m.arts[n] ?? (two.length > 1 ? "none" : two[0]), W = ARTS[name], open = !!m.arts[n], left = m.cool[n], aiming = input.aiming === n + 1, now = aiming ? `cancel${input.backing ? " back" : ""}` : !open ? "locked" : left > 0 ? "waiting" : "ready", key = `${name} ${now} ${getLang()}`; a.b.style.setProperty("--k", W ? left / W.cool : 0);
     const text = !open ? t("art.lock", LEVEL.arts[n]) : left > 0 ? String(Math.ceil(left / HZ)) : ""; if (a.num.textContent !== text) a.num.textContent = text; if (a.was === key) return;
-    const held = a.b.classList.contains("held"), fresh = now === "ready" && a.was.startsWith(name); a.was = key; a.b.className = `${now}${fresh ? " fresh" : ""}${held ? " held" : ""}`; dress(a.b, name); a.b.title = open ? t(name) : t("art.at", t(name), LEVEL.arts[n]); a.b.setAttribute("aria-label", a.b.title);
+    const held = a.b.classList.contains("held"), fresh = now === "ready" && a.was.startsWith(name) && !a.was.includes(" cancel"); a.was = key; a.b.className = `${now}${fresh ? " fresh" : ""}${held ? " held" : ""}`; dress(a.b, aiming ? "cancel" : name); if (aiming && !shown) (shown = true), say(t(input.fingers ? "aim.touch" : "aim.keys")); a.b.title = aiming ? t("cancel") : open ? t(name) : t("art.at", t(name), LEVEL.arts[n]); a.b.setAttribute("aria-label", a.b.title);
   });
 }
 /** two cards while there is a choice to make. The match goes on, and the cards wait */
@@ -154,9 +158,10 @@ function paintHud(dt) {
 }
 
 /* ---------- screens ---------- */
-function title() { mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "arts", "picks", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
+function title() { if (drill) (drill = false), remaze(home, +pick.teams); mode = "title"; paused = false; input.enable(false); begin(false); for (const id of ["hud", "arts", "picks", "end", "panel", "scrim", "call", "take"]) show(id, false); show("menu", true); $("toast").className = ""; audio.bed("menu"); $("play").focus({ preventScroll: true }); }
 function start(go = null) {
   mode = "play"; paused = false; begin(true, go); for (const id of ["menu", "end", "panel", "scrim", "take"]) show(id, false); boards(); shownTime = -1; offered = null; show("hud", true); show("arts", true); picking = ""; show("picks", false); input.enable(true); audio.bed("battle"); paintGear(); $("stage").textContent = t("stage.delve");
+  $("hud").classList.toggle("drill", drill); if (drill) { for (const b of $("drill-role").children) b.setAttribute("aria-pressed", String(b.dataset.v === pick.role)); show("call", false); say(t("yard.tip"), "good"); toastAt = 3.5; document.activeElement?.blur(); return; }
   $("call").className = ""; $("call-top").textContent = t("goal", MATCH.delve / HZ / 60); $("call-tip").innerHTML = tip(); show("call", true); document.activeElement?.blur();
 }
 function finish() {
@@ -179,7 +184,7 @@ const together = createTogether({ pick, set: (k, v) => choose[k](v), maze: () =>
   gone(seat) { if (!net) return; if (seat === null) { if (mode === "play" && !endAt) alone(); } else { net.session.leave?.(seat); if (mode === "play" && !endAt) say(t("guest.gone", names[seat]), "bad"); } },
 } });
 const lobby = () => { const was = together.net.room.state === "in"; title(); if (was) { show("menu", false); together.away(false); } else together.close(); }, leave = () => { together.close(); title(); };
-press("play", () => start()); press("together", () => { show("menu", false); together.open(); }); press("again", () => (net ? lobby() : start())); press("restart", () => start()); press("end-back", () => (net ? lobby() : title())); press("leave", leave); press("resume", () => openPanel(false)); press("panel-back", () => openPanel(false)); press("menu-open", () => openPanel($("panel").hidden));
+press("play", () => start()); press("yard", () => { drill = true; start(); }); press("afresh", () => { const m = me(); if (!m || !drill) return; afresh(m, ROLES[m.role].weapon); input.enable(live()); paintGear(); document.activeElement?.blur(); }); $("drill-role").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && live()) choose.role(b.dataset.v), start(); }); press("together", () => { show("menu", false); together.open(); }); press("again", () => (net ? lobby() : start())); press("restart", () => start()); press("end-back", () => (net ? lobby() : title())); press("leave", leave); press("resume", () => openPanel(false)); press("panel-back", () => openPanel(false)); press("menu-open", () => openPanel($("panel").hidden));
 /** more sides, fewer on each if need be; and the maze behind the menu becomes one for them */
 function recount() { choose.size(fits(+pick.teams, +pick.size) ? pick.size : String(Math.max(...SIZES.filter((s) => fits(+pick.teams, s))))); setTimeout(() => { if (mode === "title") remaze(maze, +pick.teams); }, 40); }
 const choose = {}; for (const id of ["role", "teams", "size", "skill"]) { const paint = () => { for (const b of $(id).children) { b.setAttribute("aria-pressed", String(b.dataset.v === pick[id])); if (id === "size") b.disabled = !fits(+pick.teams, +b.dataset.v); } }; choose[id] = (v) => { pick[id] = v; save(id, v); paint(); if (id === "teams") recount(); }; $(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) choose[id](b.dataset.v); }); paint(); }
@@ -222,7 +227,7 @@ function frame(now) {
   if (endAt > 0 && !paused && (endAt -= dt) <= 0) { endAt = 0; finish(); }
   if (upright.matches) return governor.hold(); governor.sample(ms);
   const m = me(); view.mine = mine; view.win = endAt > 0 || mode === "end"; view.aim = m && live() ? input.aim(scene, m, foe, shot) : null; const [mx, mz] = m && live() ? input.move() : [0, 0], a = view.aim; view.ax = a === null ? 0 : Math.sin(a) * 0.7 + mx * 0.5; view.az = a === null ? 0 : Math.cos(a) * 0.7 + mz * 0.5;
-  view.slip = net?.session.slip ?? null; scene.frame(paused ? 0 : dt * slow, time, mode === "end" ? 0.999 : Math.min(1, acc / DT), view); if (m && mode === "play") { over.frame(paused ? 0 : dt, scene, match.world, mine, view.open); paintHud(dt); }
+  view.spell = m && live() ? input.target(scene, scene.mind(mine), foe) : null; view.slip = net?.session.slip ?? null; scene.frame(paused ? 0 : dt * slow, time, mode === "end" ? 0.999 : Math.min(1, acc / DT), view); if (m && mode === "play") { over.frame(paused ? 0 : dt, scene, match.world, mine, view.open); paintHud(dt); }
 }
 // frames stop in a hidden tab, and the others would be left standing: a worker keeps the beat meanwhile
 try { new Worker(new URL("./net/beat.js", import.meta.url)).onmessage = () => { if (!document.hidden || !net) return; const now = performance.now(); advance(Math.min(0.15, (now - before) / 1000), 1); before = now; if (endAt > 0) (endAt = 0), finish(); }; } catch { /* then a hidden host is a host who is gone */ }

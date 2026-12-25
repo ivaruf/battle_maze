@@ -47,11 +47,11 @@ export function createCamps(w, seed) {
       if (m.foe === null && !m.back) { const f = c.mobs.find((o) => o.alive && o.foe !== null && !o.back && near(m, w.knights[o.foe])); if (f) m.foe = f.foe; } // the shout goes round, but not after somebody who is gone
       if (home > CAMP.leash) m.back = true; else if (home < 2) m.back = false;
     }
-    if (m.back) m.foe = null;
+    if (m.back || m.kind === "dummy") m.foe = null; // straw bears no grudge, and slides back to its place
     const o = m.foe === null ? null : w.knights[m.foe];
     if (!o?.alive) {
-      if (home > 0.5) { const [x, z] = map.road(m.x, m.z, m.home.x, m.home.z), l = hypot(x, z) || 1, v = m.back ? 1 : 0.6; out.mx = (x / l) * v; out.mz = (z / l) * v; out.aim = atan2(x, z); if (m.back) m.hp = Math.min(m.max, m.hp + m.max / 60); }
-      else { if (m.wait <= 0) (m.look = m.home.yaw + (c.rng() - 0.5) * 1.8), (m.wait = c.rng.int(40, 130)); out.aim = m.look ?? m.home.yaw; }
+      if (home > 0.5) { const [x, z] = map.road(m.x, m.z, m.home.x, m.home.z), l = hypot(x, z) || 1, v = m.back ? 1 : 0.6; out.mx = (x / l) * v; out.mz = (z / l) * v; out.aim = m.kind === "dummy" ? m.home.yaw : atan2(x, z); if (m.back) m.hp = Math.min(m.max, m.hp + m.max / 60); }
+      else if (m.kind !== "dummy") { if (m.wait <= 0) (m.look = m.home.yaw + (c.rng() - 0.5) * 1.8), (m.wait = c.rng.int(40, 130)); out.aim = m.look ?? m.home.yaw; }
       return out;
     }
     const dx = o.x - m.x, dz = o.z - m.z, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, open = map.clear(m.x, m.z, o.x, o.z), side = m.id % 2 ? 1 : -1; out.aim = atan2(dx, dz);

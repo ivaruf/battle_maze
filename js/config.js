@@ -113,6 +113,7 @@ export const LEVEL = { top: 10, arts: [3, 7, 10], might: 0.07, hp: 0.07, heal: 0
 export const MOBS = {
   raider: { hp: 25, speed: 0.66, weapon: "cudgel", xp: 8, pause: [20, 55] },
   thrower: { hp: 18, speed: 0.6, weapon: "javelin", xp: 9, pause: [45, 90] },
+  dummy: { hp: 260, speed: 0.4, weapon: "cudgel", xp: 0, pause: [99, 99] }, // straw, in the training ground alone (js/sim/yard.js)
   captain: { hp: 130, speed: 0.62, weapon: "maul", xp: 60, pause: [14, 34], size: 1.22 },
 };
 export const TIERS = [null, { hp: 1, might: 1, xp: 1, rgb: [0.72, 0.5, 0.24] }, { hp: 1.5, might: 1.35, xp: 1.6, rgb: [0.5, 0.34, 0.62] }, { hp: 2.1, might: 1.7, xp: 2.4, rgb: [0.23, 0.24, 0.3] }];

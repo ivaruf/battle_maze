@@ -22,7 +22,7 @@ let mark = null;
 export function print() {
   if (mark) return mark; const m = createMatch({ seed: 4, maze: 2, perTeam: 4, humans: [], delve: 200, countdown: 1, ticks: 900 }); for (const k of m.world.knights) k.level = 8; for (let i = 0; i < 600; i++) m.step();
   const c = createMatch({ seed: 5, maze: 3, teams: 6, perTeam: 1, humans: [], delve: 120, countdown: 1, ticks: 900 }); for (let i = 0; i < 200; i++) c.step();
-  let h = 5381; for (const c of JSON.stringify([WIRE, config.RULES, config.MATCH, config.ROLES, config.WEAPONS, config.ARTS, config.KNIGHT, config.LEVEL, config.MOBS, config.CAMP, config.SKILLS])) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return (mark = `${m.world.hash()}-${c.world.hash()}-${h.toString(16)}`);
+  let h = 5381; for (const c of JSON.stringify([WIRE, config.RULES, config.MATCH, config.ROLES, config.WEAPONS, config.ARTS, config.KNIGHT, config.LEVEL, { ...config.MOBS, dummy: undefined }, config.CAMP, config.SKILLS])) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return (mark = `${m.world.hash()}-${c.world.hash()}-${h.toString(16)}`);
 }
 
 /** on: { change(), go({ options, seats, mine, names }), data(seat, value), gone(seat | null) }. gone(null): the host */

@@ -5,11 +5,12 @@
 import { TEAMS, MATCH, MAGES } from "../config.js";
 import { build } from "./map.js";
 import { generate } from "./maze.js";
+import { yard, tend } from "./yard.js";
 import { createWorld } from "./world.js";
 import { createBots } from "./bots.js";
 
 const maps = new Map();
-export const theMap = (maze = 1, teams = 2) => { const key = `${maze}/${teams}`; return maps.get(key) ?? maps.set(key, build(generate(maze, teams))).get(key); };
+export const theMap = (maze = 1, teams = 2) => { const key = `${maze}/${teams}`; return maps.get(key) ?? maps.set(key, build(maze === "yard" ? yard() : generate(maze, teams))).get(key); };
 
 /**
  * humans: which seats are played by hand (seat % teams is the side). roles: { seat: role }, or `role` for all of them. Every
@@ -26,7 +27,7 @@ export function createMatch({ seed, maze = 1, teams = 2, perTeam = 4, skill = "n
       if (tape) hands = tape[world.tick] ?? {};
       world.map.shut = world.shut; // a match that plays ahead has the same map, and may have left the gates open
       const mine = {}; for (const id of humans) { const h = hands[id]; if (h) mine[id] = h; world.knights[id].bot = h?.bot ? "normal" : null; } log.push(mine);
-      return world.step(world.knights.map((k) => (k.bot ? think(k) : hands[k.id] ?? null)));
+      const events = world.step(world.knights.map((k) => (k.bot ? think(k) : hands[k.id] ?? null))); if (maze === "yard") tend(world); return events;
     },
     save: () => ({ world: world.save(), minds: think.save() }),
     load(s) { world.load(s.world); think.load(s.minds); },
