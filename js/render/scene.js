@@ -99,7 +99,7 @@ export function createScene(canvas, map, level) {
     /** view: { mine, aim, ax, az, sees, attract, win, spell: the place being looked for (input.js, target) } */
     frame(dt, time, part, view) {
       knights.frame(dt, time, part, view.mine, view.aim, view.sees, view.spot, cx, cz, view.slip);
-      const q = view.spell; if (q) { const e = q.soft && placing ? 1 - Math.exp(-dt * 16) : 1; held.x += (q.x - held.x) * e; held.z += (q.z - held.z) * e; held.art = q.art; held.sent = q.sent; } placing = !!q;
+      const q = view.spell; if (q) { const e = placing && (q.soft || q.drag) ? 1 - Math.exp(-dt * (q.drag ? 30 : 16)) : 1; held.x += (q.x - held.x) * e; held.z += (q.z - held.z) * e; held.art = q.art; held.sent = q.sent; } placing = !!q;
       const wide = engine.getRenderWidth() / engine.getRenderHeight(), hero = view.mine === null ? null : knights.mind[view.mine]; let tx, tz, td;
       if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (panX += ((q?.drag ? (q.x - hero.x) * 0.4 : 0) - panX) * (1 - Math.exp(-dt * 6))), (panZ += ((q?.drag ? (q.z - hero.z) * 0.5 : 0) - panZ) * (1 - Math.exp(-dt * 6))), (tx += panX), (tz += panZ), /* a thumb can point further than the screen shows: the picture follows */ (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else (tx = wide > 1.1 ? -4.5 : 0), (tz = wide > 1.1 ? 0 : -8.5), (td = wide > 1 ? 27 : 30), (shake = 0); // behind a menu the camera stands still over the arena
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);

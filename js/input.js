@@ -9,13 +9,14 @@
  *
  * A SPELL THAT FALLS ON A PLACE (`aimed`) is shown on the ground first. With a mouse it follows the pointer until a click.
  * On touch, drag from its button and let go; back onto the button calls it off. A tap on the button leaves it lying there
- * for the next tap on the ground. Meanwhile the button is a way out, and so are Escape and the right mouse button. Once let go
+ * for the next tap on the ground. It never seeks anybody out: where they will be is for the player to guess, and the other
+ * thumb walks all the while. Meanwhile the button is a way out, and so are Escape and the right mouse button. Once let go
  * (`thrown`) the place is held until the spell has left your hands, however you walk or turn. All of this is on this device
  * alone: the match only ever hears a press, a direction and a distance.
  */
 import { ARTS } from "./config.js";
 
-const BACK = 30, REACH = 56; // px from the middle of a button: inside, a drag is called off; that much further out, a spell is at the end of its reach
+const BACK = 30, REACH = 90; // px from the middle of a button: inside, a drag is called off; that much further out (less towards a near edge of the screen), a spell is at the end of its reach
 
 export function createInput({ canvas, touch, stick, attack, guard, take, arts, picks, ready, ground }) {
   const keys = new Set(), s = { px: 0, py: 0, pointer: false, down: false, right: false, hit: false, grab: false, mx: 0, mz: 0, drag: null, touchGuard: false, fingers: false, art: 0, pick: 0 }; let on = false;
@@ -51,7 +52,7 @@ export function createInput({ canvas, touch, stick, attack, guard, take, arts, p
   arts.forEach((b, i) => { // a tap goes at whoever is nearest; dragging from it aims, for as long as the blow is drawn back
     let at = null; b.addEventListener("pointerdown", (e) => { e.preventDefault(); if (e.pointerType === "touch") fingers(true); if (!on) return; press(i + 1); if (aimed?.n === i + 1) aimed.held = true; at = { id: e.pointerId, x: e.clientX, y: e.clientY }; b.classList.add("held"); try { b.setPointerCapture(e.pointerId); } catch { /* as above */ } });
     b.addEventListener("pointermove", (e) => { if (at?.id !== e.pointerId || !s.fingers) return;
-      if (aimed?.held && aimed.n === i + 1) { const q = b.getBoundingClientRect(), dx = e.clientX - q.x - q.width / 2, dy = e.clientY - q.y - q.height / 2, l = Math.hypot(dx, dy), far = Math.min(1, (l - BACK) / REACH) * ARTS[aimed.art].range; aimed.back = l <= BACK && !!aimed.left; if (l > BACK) (aimed.left = true), (aimed.drag = [(dx / l) * far, (-dy / l) * far]); return; }
+      if (aimed?.held && aimed.n === i + 1) { const q = b.getBoundingClientRect(), dx = e.clientX - q.x - q.width / 2, dy = e.clientY - q.y - q.height / 2, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, room = Math.min(ux > 0 ? (innerWidth - q.x - q.width / 2) / ux : 1e3, uy > 0 ? (innerHeight - q.y - q.height / 2) / uy : 1e3) - BACK - 12, far = Math.min(1, (l - BACK) / Math.max(20, Math.min(REACH, room))) * ARTS[aimed.art].range; aimed.back = l <= BACK && !!aimed.left; if (l > BACK) (aimed.left = true), (aimed.drag = [ux * far, -uy * far]); return; }
       const dx = e.clientX - at.x, dy = e.clientY - at.y; if (Math.hypot(dx, dy) > 16) s.drag = Math.atan2(dx, -dy); });
     for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, (e) => { if (at?.id !== e.pointerId) return; at = null; s.drag = null; if (aimed?.held && aimed.n === i + 1) { if (aimed.back || t === "pointercancel") aimed = null; else if (aimed.left) aimed.go = true; else aimed.held = false; } b.classList.remove("held"); });
   });
@@ -72,7 +73,7 @@ export function createInput({ canvas, touch, stick, attack, guard, take, arts, p
     target(scene, from, foe) {
       const q = thrown ?? aimed; if (!q || q.back) return null; const W = ARTS[q.art]; let x, z; spot.soft = false; spot.drag = !thrown && !!q.drag;
       if (thrown) (x = q.x - from.x), (z = q.z - from.z); else if (q.drag) [x, z] = q.drag; else if (q.px != null || (!s.fingers && s.pointer)) { const p = scene.ground(q.px ?? s.px, q.py ?? s.py); (x = p.x - from.x), (z = p.z - from.z); }
-      else { spot.soft = true; if (foe) (x = foe.x - from.x), (z = foe.z - from.z); else (x = Math.sin(face ?? from.yaw) * 7), (z = Math.cos(face ?? from.yaw) * 7); }
+      else { spot.soft = true; if (foe && !s.fingers) /* keys alone cannot place it */ (x = foe.x - from.x), (z = foe.z - from.z); else (x = Math.sin(face ?? from.yaw) * 7), (z = Math.cos(face ?? from.yaw) * 7); }
       const l = Math.hypot(x, z), dx = l > 1e-3 ? x / l : 0, dz = l > 1e-3 ? z / l : 1; let d = Math.max(1, Math.min(W.range, l)); d = Math.max(0, Math.min(d, ground().ray(from.x, from.z, dx, dz, d + 0.6) - 0.6));
       spot.x = from.x + dx * d; spot.z = from.z + dz * d; spot.art = q.art; spot.sent = !!thrown; return spot;
     },

@@ -96,6 +96,7 @@ Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay k
 
 - **What falls on a place is placed first** (firefall, firestorm, great leap; Ivar, after Pokémon Unite). Mouse: the seal follows the pointer
   until a click. Touch: drag from the button and let go, back onto the button to call it off; or tap the button, then the ground.
+  On touch it never seeks anybody out (v0.9.1): guessing where they will be is the skill, and the other thumb walks meanwhile.
   Meanwhile the button is a red cross. Escape, the right mouse button or the key again call it off too. All of it is in
   `input.js`: the match hears a press, a direction and a distance as before, so the rules and old devices are untouched.
 - **What is shown is what falls**: the seal stops at the end of the reach and before stone, by the same sum as `mark()`.
