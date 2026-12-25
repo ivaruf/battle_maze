@@ -132,9 +132,7 @@
     <!-- Touch devices play on their side only (the owner, 2026-12-23). css/style.css shows this by media query alone;
          js/main.js pauses under it and js/screen.js wires the button where the browser can pin landscape. -->
     <div id="turn" role="dialog" aria-labelledby="turn-title">
-      <svg class="turn-art" viewBox="-70 -70 140 140" aria-hidden="true"><defs><linearGradient id="bm-brass" x2="1" y2="1"><stop stop-color="#ffd67c"/><stop offset=".5" stop-color="#eda83c"/><stop offset="1" stop-color="#9b641d"/></linearGradient><radialGradient id="bm-floor"><stop stop-color="#f3dcb4"/><stop offset="1" stop-color="#7fa79a"/></radialGradient></defs>
-        <g class="turn-phone"><rect x="-34" y="-61" width="68" height="124" rx="11" fill="#04121b" opacity=".45" stroke="none" transform="translate(3 4)"/><rect x="-34" y="-62" width="68" height="124" rx="11" fill="url(#bm-brass)" stroke="#04121b" stroke-width="2.500"/><rect x="-28" y="-52" width="56" height="104" rx="4" fill="url(#bm-floor)" stroke="#04121b" stroke-width="2"/>
-          <g transform="rotate(-90)"><path d="M-45-21H-12M10-21H45V-6M45 8V21H12M-10 21H-45V6M-45-8V-21M-32-10V10M32-10V10M-20-21V-12M20 21V12" stroke="#04121b" stroke-width="7"/><path d="M-45-21H-12M10-21H45V-6M45 8V21H12M-10 21H-45V6M-45-8V-21M-32-10V10M32-10V10M-20-21V-12M20 21V12" stroke="#7fc7ae" stroke-width="3.500"/><path d="M-20-8h5l5 5 5-5h5L-10 7Z" fill="#2fd0cf" stroke="#04121b" stroke-width="2"/><circle cx="12" r="7.500" fill="#ff6b57" stroke="#04121b" stroke-width="2"/></g></g></svg>
+      <div class="turn-art" aria-hidden="true"><div class="turn-phone"><img src="art/logo.webp" alt="" draggable="false" /></div></div>
       <h2 id="turn-title" data-i18n="turn"></h2>
       <button type="button" id="turn-go" class="primary" hidden></button>
       <p id="turn-note" role="status" hidden></p>

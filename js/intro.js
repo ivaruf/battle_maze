@@ -44,7 +44,6 @@
     var c = document.createElement("div"), art = new Image(), maze, bars = [], glows, front, heart, word, calm = 0, last = 0, born = performance.now(), leaving = false;
     c.id = "intro"; c.dataset.shut = "";
     c.style.cssText = "position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:none;--u:calc(100vmin/19);background:" +
-      "repeating-linear-gradient(122deg,rgba(214,170,100,.055) 0 1px,transparent 1px 6px)," +
       "radial-gradient(circle at 50% 50%,#2a313b,#161b21 45%,#07090c 85%)";
     maze = el(c, "left:50%;top:50%;width:0;height:0");
     for (i = 1; i < P.length; i++) bars = bars.concat(bar(maze, i));

@@ -9,7 +9,7 @@ const NOISE = `float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot
 const COMMON = `
   const vec3 SUN = normalize(vec3(${SUN.join(",")}));
   ${NOISE}  float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y*2., 4.), b = mod(q.x*3. + q.y, 4.); return (a*4. + b + .5) / 16.; }
-  // an engraver's shade: lines cut across a surface, p in metres along it, wider the darker it is (0..1)
+  // an engraver's shade: lines cut across a surface, p in metres along it, wider the darker it is (0..1). On the figures only, and faintly: all over the stone it was too much
   float cut(vec2 p, float dark){ float l = abs(fract(p.x*.62 + p.y*.78 + (noise(p*.22)-.5)*.8) - .5)*2.; return 1. - .42*smoothstep(dark+.16, dark-.16, l)*smoothstep(.04, .2, dark); }
   #ifdef FOG
   // what your knight sees (sight.js): 1 in the open, 0 behind stone. past lets a wall's own top count as seen
@@ -77,17 +77,17 @@ const FRAG = `precision highp float;
     if (vM.y > .5 && vM.y < 1.5) { // courses of cut stone
       float row = floor(vS.y/.52), u = vS.x/1.05 + mod(row,2.)*.5; vec2 f = vec2(fract(u)*1.05, fract(vS.y/.52)*.52);
       float e = min(min(f.x, 1.05-f.x), min(f.y, .52-f.y)); base *= .86 + .3*hash(vec2(floor(u),row)); base *= mix(.52, 1., smoothstep(.012,.045,e));
-      base += vec3(.07,.068,.062)*smoothstep(.09,.03,abs(e-.06))*max(N.y+.4,0.); base *= cut(vS*8., .62*smoothstep(1.35,.0,vP.y)); base *= .9+.2*noise(vS*6.); base *= .66+.34*smoothstep(0.,1.1,vP.y);
+      base += vec3(.07,.068,.062)*smoothstep(.09,.03,abs(e-.06))*max(N.y+.4,0.); base *= .9+.2*noise(vS*6.); base *= .66+.34*smoothstep(0.,1.1,vP.y);
     } else if (vM.y > 2.5) { base *= .6+.9*noise(vS*3.)*noise(vS*9.+4.)+.3*noise(vS*1.1);
-    } else if (vM.y > 1.5) { // the cap: seams, worn edges, lines cut in towards the joints
-      vec2 g = abs(fract(vS/1.1)-.5)*1.1; float e = .55-max(g.x,g.y), one = hash(floor(vS/1.1)); base *= .88+.22*one; base *= mix(.72,1.,smoothstep(.008,.03,e)); base *= .93+.13*noise(vS*5.); base *= cut(vS*6.5, .34*smoothstep(.55,.9,noise(vS*.8+9.)+.25*one)); base += .05*smoothstep(.06,.03,abs(e-.05));
+    } else if (vM.y > 1.5) { // the cap: seams, worn edges
+      vec2 g = abs(fract(vS/1.1)-.5)*1.1; float e = .55-max(g.x,g.y), one = hash(floor(vS/1.1)); base *= .88+.22*one; base *= mix(.72,1.,smoothstep(.008,.03,e)); base *= .93+.13*noise(vS*5.); base += .05*smoothstep(.06,.03,abs(e-.05));
     }
     #ifndef TINT
-    if (vM.x > .5) base *= (.72+.45*noise(vS*7.))*cut(vS*24., .3); // bronze, tarnished and cut
+    if (vM.x > .5) base *= (.72+.45*noise(vS*7.)); // bronze, tarnished
     #endif
     vec3 c = lit(base, N, V, vM.x);
     #ifdef TINT
-    c *= cut(vS*vec2(17.,21.), .62 - 1.5*dot(c, vec3(.3,.55,.15))); c *= mix(.3, 1., smoothstep(.04, .3, dot(N, V))); // shade cut into armour and cloth, and ink where a form turns away
+    c *= mix(1., cut(vS*vec2(17.,21.), .62 - 1.5*dot(c, vec3(.3,.55,.15))), .45); c *= mix(.3, 1., smoothstep(.04, .3, dot(N, V))); // shade cut into armour and cloth, and ink where a form turns away
     #endif
     c = mix(c, vec3(1.,.97,.86), min(flash,1.)*.75);
     #ifdef FOG
@@ -112,7 +112,7 @@ const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform
     vec2 t = vec2(vP.x/half_.x, vP.z/half_.y)*.5+.5; vec4 dye = texture2D(stain, t); c = mix(c, dye.rgb/max(dye.a,.01)*(.55+.6*dot(c,vec3(.3,.55,.15))), dye.a); // rugs, mosaic, petals: the joints of the stone show through
     c *= .93+.14*noise(p*2.1); c *= .97+.06*noise(p*17.);
     float sh = texture2D(baked, t).r;
-    c *= mix(vec3(.4,.43,.5), vec3(1.12,1.04,.92), sh); c *= cut(p*6., .56*(1.-sh)); // the shadows are lines as well
+    c *= mix(vec3(.4,.43,.5), vec3(1.12,1.04,.92), sh);
     c = unseen(c, inSight(vP, .1), .3);
     gl_FragColor = vec4(c,1.);
   }`;

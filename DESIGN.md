@@ -88,8 +88,9 @@ Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay k
   sees the light, only you hear it. The guard bar is steel with a shield and notches, so it is never taken for experience.
 - **The world is of the same plate** (Ivar, 2026-12-25: the characters, the theme, the opening and the sides did not match
   the menus). Weathered grey stone, tarnished bronze, plain steel, a dark sea drawn in lines; no colour is louder than the
-  red of ground about to be struck. Shade is *cut*: `cut()` in `js/render/paint.js` lays an engraver's lines in metres along
-  the surface, so they stay on the stone and the armour when the camera moves. A knight is steel, and the side is worn: the
+  red of ground about to be struck. `cut()` in
+  `js/render/paint.js` lays an engraver's lines faintly on the figures only; over stone, shadows and bars it was too much (Ivar, same day).
+  A knight is steel, and the side is worn: the
   horsehair crest, the shoulders and the tabard.
 - **A side has two colours** (`TEAMS` in `js/config.js`): `rgb` is dyed cloth in the sun; `css`, and `glow` made from it, is
   the same as light: signs, bars, spells. The shape still says it without either.
