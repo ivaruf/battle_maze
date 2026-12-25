@@ -39,7 +39,7 @@ export function createOverlay(canvas) {
         const m = scene.mind(k.id); if (this.names[k.id] && k.alive && k.id !== mine && m.seen > 0.5) { const p = scene.project(m.x, 2.35, m.z); word(this.names[k.id], p.x, p.y - 20, TEAMS[k.team].css); }
         if (!k.alive || m.seen < 0.5 || ((k.kind || k.team === me.team) && k.hp >= k.max && k.guard >= KNIGHT.guard)) continue; // an opponent always shows their level
         if (k.id === mine) continue; // yours is in the corner, large
-        const p = scene.project(m.x, 2.35 * (k.size ?? 1), m.z), w = k.kind && !k.size ? 28 : 38, x = Math.round(p.x - w / 2), y = Math.round(p.y - 6); g.fillStyle = "rgba(9,22,34,.82)"; g.fillRect(x - 2, y - 2, w + 4, k.guard < KNIGHT.guard ? 12 : 8); if (k.role) word(k.level, x - 11, y + 2, k.level > me.level + 1 && k.team !== me.team ? "#ff9d8a" : "#fff3d6"); g.fillStyle = k.kind ? "#e9dcc0" : TEAMS[k.team].css; g.fillRect(x, y, (w * Math.max(0, k.hp)) / k.max, 4); if (k.guard < KNIGHT.guard) { g.fillStyle = "#ffd984"; g.fillRect(x, y + 6, (w * k.guard) / KNIGHT.guard, 2); }
+        const p = scene.project(m.x, 2.35 * (k.size ?? 1), m.z), w = k.kind && !k.size ? 28 : 38, x = Math.round(p.x - w / 2), y = Math.round(p.y - 6); g.fillStyle = "rgba(9,22,34,.82)"; g.fillRect(x - 2, y - 2, w + 4, k.guard < KNIGHT.guard ? 12 : 8); if (k.role) word(k.level, x - 11, y + 2, k.level > me.level + 1 && k.team !== me.team ? "#ff9d8a" : "#fff3d6"); g.fillStyle = k.kind ? "#e9dcc0" : TEAMS[k.team].css; g.fillRect(x, y, (w * Math.max(0, k.hp)) / k.max, 4); if (k.guard < KNIGHT.guard) { g.fillStyle = "#cfe2ee"; g.fillRect(x, y + 6, (w * k.guard) / KNIGHT.guard, 2); }
       }
     },
   };

@@ -83,6 +83,8 @@ real browsers on one Mac, over real WebRTC: in the room in 1 to 2 s, no fingerpr
   straight from the hall to a gate, and spare courtyards hold a captain's camp. Three teams use every other place of six.
 - **A team is a colour, a shape and a place.** Shapes are cut from one list (`SHAPES` in `icons.js`) for banners, shields,
   score strip and floor. Red is kept for the ground an opponent is about to strike.
+- **Gold means growth, steel means guard** (v0.8.1). A new level is a shaft of gold, a ring over the floor and a bell; everyone who sees you
+  sees the light, only you hear it. The guard bar is steel with a shield and notches, so it is never taken for experience.
 - **Icons are painted, each attack with a button colour of its own** (`HUE`), so the hand learns fire from ice.
 - **The warning** is nearly solid and fills outwards from the opponent; full is when the blow falls. Your own side's
   marks keep their team colour and stay fainter.

@@ -40,7 +40,7 @@ const CUES = {
   step: [0.5, -32, `One single footstep of a knight in steel boots on dry sandstone, soft with a tiny armour clink. ${DRY}`],
   point: [0.9, -20, `A small bright bronze bell struck once, warm and short, a point scored in a medieval tournament. No music, no voice.`],
   tick: [0.6, -24, `A loud, clear, single knock of a wooden mallet on a hollow wood block. ${DRY}`],
-  level: [1.4, -18, `A warrior grows stronger: one warm bronze bell stroke and a short rising harp and low horn swell under it, noble and earnest, ending clean. No voice, not electronic, not cartoonish.`],
+  level: [1.8, -15, `A hero gains a new level: one bright, clear golden bell DING, struck once at the very start, with a warm shimmering halo of high chimes blooming around it and ringing out. Joyful, rewarding, magical and warm. No melody, no voice, not electronic.`],
   gates: [3, -14, `Six huge iron portcullis gates grind down into a stone floor: heavy chains running, iron scraping on stone, one deep final boom echoing in a courtyard. No voice, no music.`],
   charge: [1.1, -17, `A knight in plate armour bursts into a charge: three very fast heavy steel footsteps and a rushing whoosh of air and armour, ending abruptly. No impact, no voice. ${DRY}`],
   whirl: [1.1, -16, `A long steel blade swung in one full powerful circle: a deep whirling whoosh that sweeps round once and ends with a faint steel ring. No impact, no voice. ${DRY}`],

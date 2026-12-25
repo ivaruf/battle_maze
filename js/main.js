@@ -79,7 +79,7 @@ function handle(e) {
   if (e.type === "take") { audio.play("take", hush); if (e.who === mine) { say(t("got", e.kind), "good"); paintGear(); } }
   const worth = e.gain?.find(([id]) => id === mine)?.[1]; if (worth && me().level < LEVEL.top && Math.hypot(e.x - me().x, e.z - me().z) < 18) over.gain(e.x, e.z, `+${worth}`);
   if (e.type === "slain") { audio.play("defeat", { at, gain: my ? 0.75 : 0.5, rate: 1.12 }); if (e.kind === "captain" && e.by.includes(mine)) { say(t("felled", t("a.captain")), "good"); audio.play("point"); } }
-  if (e.type === "level" && e.who === mine) { audio.play("level"); const n = LEVEL.arts.indexOf(e.level); const a = n < 0 ? null : ROLES[me().role].arts[n]; say(!a ? t("level", e.level) : a.length > 1 ? t("art.pick", e.level) : t("art.new", e.level, t(a[0])), "good"); }
+  if (e.type === "level" && e.who === mine) { audio.play("level"); const lv = $("lv"); lv.className = ""; void lv.offsetWidth; lv.className = "up"; const n = LEVEL.arts.indexOf(e.level); const a = n < 0 ? null : ROLES[me().role].arts[n]; say(!a ? t("level", e.level) : a.length > 1 ? t("art.pick", e.level) : t("art.new", e.level, t(a[0])), "good"); }
   if (e.type === "gates") { audio.play("gates"); $("stage").textContent = t("stage.fight"); $("call-top").textContent = t("goal.fight", teams); $("call-big").textContent = t("gates"); $("call-tip").textContent = ""; $("call").className = "go words"; show("call", true); setTimeout(() => { if (match.world.phase === "fight") show("call", false); }, 2600); }
   if (e.type === "spawn" && e.who === mine) { audio.play("spawn"); paintGear(); }
   if (e.type === "defeat") {

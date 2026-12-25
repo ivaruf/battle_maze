@@ -131,6 +131,9 @@ const GLOW = {
   halo: `float r = length(vU*2.-1.); gl_FragColor = vec4(vTint.rgb, vTint.a*pow(max(1.-r,0.),2.2));`,
   // a bolt: white at the heart, the caster's colour round it, a dark rim so it stands out on pale stone; a > 1 burns orange inside, a > 2 is ice
   orb: `float r = length(vU*2.-1.), hot = step(1.5, vTint.a), ice = step(2.5, vTint.a); vec3 heart = mix(vec3(1.), vec3(1.,.86,.4), hot-ice), mid = mix(mix(vTint.rgb, vec3(1.), .35), mix(vec3(1.,.5,.1), vec3(.3,.78,1.), ice), hot); vec3 c = mix(heart, mid, smoothstep(.12,.36,r)); c = mix(c, vTint.rgb, smoothstep(.34,.52,r)); c = mix(c, vTint.rgb*.35, smoothstep(.54,.64,r)); gl_FragColor = vec4(c, (1.-smoothstep(.64,.7,r)) + .35*step(.64,r)*pow(max(1.-r,0.)/.36,1.5));`,
+  // a new level: a shaft of gold standing on the floor (.a = how much of it is left), and the ring that runs out from its foot
+  shaft: `float x = abs(vU.x*2.-1.), y = vU.y, k = vTint.a; float body = smoothstep(1.,.4,x), heart = smoothstep(.45,0.,x), foot = .09*x*x; float rays = .84+.16*cos(x*19.); gl_FragColor = vec4(mix(vTint.rgb, vec3(1.,.93,.5), heart*.85), min(1., k*body*rays*smoothstep(foot,foot+.09,y)*(1.-y*y)*1.25));`,
+  wave: `float r = length(vU*2.-1.); float edge = smoothstep(.7,.93,r)*(1.-smoothstep(.93,1.,r)); gl_FragColor = vec4(mix(vTint.rgb, vec3(1.,.97,.8), smoothstep(.86,.93,r)*.6), vTint.a*(edge + .22*(1.-smoothstep(.6,1.,r))));`,
   spark: `vec2 q = vU*2.-1.; gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), max(1.-abs(q.x)*2.,0.)*.8), vTint.a*max(1.-abs(q.x),0.)*smoothstep(1.,.2,abs(q.y)));`,
   // vU.x runs along the cut, .y outwards; the bright edge is where the blade is now
   sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); vec3 c = mix(vTint.rgb, vec3(1.), .55*tail);
@@ -158,7 +161,7 @@ export function createPaint(scene) {
   out.flag.backFaceCulling = false;
   for (const [k, body] of Object.entries(GLOW)) {
     const m = (out[k] = make(`bmGlow_${k}`, GLOW_V, `precision highp float; varying vec2 vU; varying vec4 vTint; void main(){ ${body} }`, ["position", "uv", "tint"], []));
-    m.backFaceCulling = false; m.needAlphaBlending = () => true; m.disableDepthWrite = true; m.alphaMode = k === "blob" || k === "ring" || k === "sweep" || k === "orb" ? BABYLON.Constants.ALPHA_COMBINE : BABYLON.Constants.ALPHA_ADD;
+    m.backFaceCulling = false; m.needAlphaBlending = () => true; m.disableDepthWrite = true; m.alphaMode = k === "blob" || k === "ring" || k === "sweep" || k === "orb" || k === "shaft" || k === "wave" ? BABYLON.Constants.ALPHA_COMBINE : BABYLON.Constants.ALPHA_ADD;
   }
   const screen = new BABYLON.Vector2(1, 1), hero = new BABYLON.Vector3(0, 0, 0);
   out.frame = (time, camera, engine, hx, hz, open) => {

@@ -64,10 +64,23 @@ export function createScene(canvas, map, level) {
     orb.flush(); pool.flush(); flying.flush();
   }
 
+  /* ---------- a new level: a shaft of gold that goes with whoever earned it, a ring over the floor, sparkles rising ---------- */
+  const shine = quad("shaft", paint.shaft), wave = quad("wave", paint.wave), rises = []; wave.mesh.alphaIndex = 2; const GOLD = [1, 0.72, 0.12], RISE = 1.7;
+  function drawRises(dt) {
+    for (let i = rises.length - 1; i >= 0; i--) {
+      const r = rises[i], k = knights.mind[r.who], q = (r.age += dt) / RISE; if (q >= 1 || !stage.units[r.who].alive) { rises.splice(i, 1); continue; } if (k.seen < 0.5) continue;
+      const up = 1 - (1 - Math.min(1, q * 5)) ** 3, left = q < 0.45 ? 1 : 1 - (q - 0.45) / 0.55, w = 1.15 * (0.55 + 0.45 * left), h = 3.1 * up; // quads are 2 high: -1 is the floor
+      m[0] = w; m[1] = m[2] = m[4] = m[6] = m[8] = m[9] = 0; m[5] = h; m[10] = 1; m[12] = k.x; m[13] = h + 0.03; m[14] = k.z; shine.put(m, ...GOLD, left * 0.8);
+      const s = 0.6 + 3.2 * (1 - (1 - Math.min(1, q * 1.7)) ** 2), f = Math.max(0, 1 - q * 1.5); if (f) { m[0] = s; m[5] = 0; m[6] = s; m[9] = 1; m[10] = 0; m[12] = r.x; m[13] = 0.07; m[14] = r.z; wave.put(m, ...GOLD, f); }
+      if (q < 0.6 && Math.random() < dt * 45) { const a = Math.random() * 6.28; bit(k.x + Math.sin(a) * 0.75, 0.2 + Math.random(), k.z + Math.cos(a) * 0.75, 0, 5 + Math.random() * 4, 0, 0.5 + Math.random() * 0.35, 0.07, 0, 4); }
+    }
+    shine.flush(); wave.flush();
+  }
+
   const v0 = new BABYLON.Vector3(), id = BABYLON.Matrix.Identity(), out = new BABYLON.Vector3();
   return {
     engine, scene,
-    show(world) { stage = world; knights?.dispose(); knights = createKnights(scene, paint, world, world.stands); snap = true; },
+    show(world) { stage = world; rises.length = 0; knights?.dispose(); knights = createKnights(scene, paint, world, world.stands); snap = true; },
     /** another maze: everything the old one was made of goes */
     remap(next) { const old = new Set(arena.made); map = next; for (const x of old) x.dispose(); arena = createArena(scene, paint, map); snap = true; },
     quality(l) { level = l; scale(); },
@@ -91,7 +104,7 @@ export function createScene(canvas, map, level) {
       if (e.type === "burst" && e.weapon === "storm") { const t = 6 + stage.units[e.who].team; bit(e.x, 1.2, e.z, 0, 0, 0, 0.34, 5.6, 2, 0); bit(e.x, 0.8, e.z, 0, 0, 0, 0.5, 3.6, 2, t); ring(e.x, e.z, 26, 13, 0.75, (i) => (i % 3 ? 0 : t)); ring(e.x, e.z, 14, 6, 0.9, () => 0); for (let i = 0; i < 5; i++) burst(e.x, 0.6, e.z, i * 1.26, 9, 11, 0); puff(e.x, e.z, 9, 0.8); shake = Math.max(shake, me ? 0.5 : 0.3); return; }
       if (e.type === "burst") { const hot = !!ARMS[e.weapon].blast, t = ARMS[e.weapon].thrown ? 1 : 6 + stage.units[e.who].team; burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (e.weapon === "ice") { burst(e.x, 1.05, e.z, e.yaw + Math.PI, 14, 5, 5); ring(e.x, e.z, 10, 5, 0.4, () => 5); } if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
       if (e.type === "slain") puff(e.x, e.z, 5, 0.4);
-      if (e.type === "level") { for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; bit(e.x + Math.sin(a) * 0.7, 0.2, e.z + Math.cos(a) * 0.7, Math.sin(a) * 1.4, 6 + Math.random() * 5, Math.cos(a) * 1.4, 0.5 + Math.random() * 0.4, 0.08, 0, 4); } bit(e.x, 0.8, e.z, 0, 0, 0, 0.45, 2.4, 2, 4); }
+      if (e.type === "level") { for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; bit(e.x + Math.sin(a) * 0.7, 0.2, e.z + Math.cos(a) * 0.7, Math.sin(a) * 1.4, 6 + Math.random() * 5, Math.cos(a) * 1.4, 0.5 + Math.random() * 0.4, 0.08, 0, 4); } bit(e.x, 0.8, e.z, 0, 0, 0, 0.45, 2.4, 2, 4); rises.push({ who: e.who, x: e.x, z: e.z, age: 0 }); }
       if (e.type === "take") burst(e.x, 1.2, e.z, 0, 12, 3, 4);
       if (e.type === "spawn") puff(e.x, e.z, 6, 0.5);
     },
@@ -108,7 +121,7 @@ export function createScene(canvas, map, level) {
       if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else (tx = wide > 1.1 ? -4.5 : 0), (tz = wide > 1.1 ? 0 : -8.5), (td = wide > 1 ? 27 : 30), (shake = 0); // behind a menu the camera stands still over the arena
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
       const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
-      arena.look(hero, stage.shut, dt); drawBolts(stage, dt, time, part, view.open); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
+      arena.look(hero, stage.shut, dt); drawBolts(stage, dt, time, part, view.open); drawRises(dt); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
     },
   };
 }
