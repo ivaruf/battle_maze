@@ -162,10 +162,16 @@ const GLOW = {
   shaft: `float x = abs(vU.x*2.-1.), y = vU.y, k = vTint.a; float body = smoothstep(1.,.4,x), heart = smoothstep(.45,0.,x), foot = .09*x*x; float rays = .84+.16*cos(x*19.); gl_FragColor = vec4(mix(vTint.rgb, vec3(1.,.93,.5), heart*.85), min(1., k*body*rays*smoothstep(foot,foot+.09,y)*(1.-y*y)*1.25));`,
   wave: `float r = length(vU*2.-1.); float edge = smoothstep(.7,.93,r)*(1.-smoothstep(.93,1.,r)); gl_FragColor = vec4(mix(vTint.rgb, vec3(1.,.97,.8), smoothstep(.86,.93,r)*.6), vTint.a*(edge + .22*(1.-smoothstep(.6,1.,r))));`,
   spark: `vec2 q = vU*2.-1.; gl_FragColor = vec4(mix(vTint.rgb, vec3(1.), max(1.-abs(q.x)*2.,0.)*.8), vTint.a*max(1.-abs(q.x),0.)*smoothstep(1.,.2,abs(q.y)));`,
-  // vU.x runs along the cut, .y outwards; the bright edge is where the blade is now
-  sweep: `float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,vU.x)*step(vU.x,p); float a = tail*smoothstep(0.,.75,vU.y)*(1.-smoothstep(.93,1.,vU.y))*(1.-smoothstep(1.,1.35,p)); vec3 c = mix(vTint.rgb, vec3(1.), .55*tail);
-    if (k > .5) { float e = max(smoothstep(.93,.99,vU.y), k > 2.5 ? 0. : max(smoothstep(.03,.0,vU.x), smoothstep(.97,1.,vU.x))); a = (.5+.5*e)*smoothstep(0.,.3,p); c = vTint.rgb;
-      if (k > 1.5) { float q = fract(vTint.a), full = step(vU.y, q), front = smoothstep(.09,0.,q-vU.y)*full; a = max(mix(.62,.94,full), e)*smoothstep(0.,.06,q)*1.25; c = mix(c*mix(.72,1.,full), vec3(1.,.62,.3), max(front*.75, e*.35)); } } // an opponent's: nearly solid red, filling from them outwards, full when it falls
+  // U.x runs along the cut, .y outwards; the bright edge is where the blade is now. The whole numbers in vU are its size (knights.js)
+  sweep: `vec2 U = (fract(vU)-.001)/.998; float p = fract(vTint.a)*1.35, k = floor(vTint.a); float tail = smoothstep(p-.75,p,U.x)*step(U.x,p); float a = tail*smoothstep(0.,.75,U.y)*(1.-smoothstep(.93,1.,U.y))*(1.-smoothstep(1.,1.35,p)); vec3 c = mix(vTint.rgb, vec3(1.), .55*tail);
+    if (k > .5) { float e = max(smoothstep(.93,.99,U.y), k > 2.5 ? 0. : max(smoothstep(.03,.0,U.x), smoothstep(.97,1.,U.x))); a = (.5+.5*e)*smoothstep(0.,.3,p); c = vTint.rgb;
+      if (k > 1.5) { // an opponent's: nearly solid red, filling from them outwards, full when it falls. Struck like the frames of the menus: a bright rim, a row of teeth, a fine line, and embers where it has filled
+        float q = fract(vTint.a), n = floor(vU.y), dd = floor(vU.x), lane = mod(dd, 2.), d = (dd-lane)*.05, y = U.y*d; float wide = lane > .5 ? n*.1 : n*.5*(.55+y)/(.55+d), side = k > 2.5 ? 9. : min(U.x,1.-U.x)*wide, end = d-y, D = min(end, side), room = 1.-lane*step(wide, 1.3), z = lane > .5 ? clamp(wide*.55, .6, 1.) : 1.; D /= z; // room: a narrow lane has none for teeth
+        float along = end < side ? (lane > .5 ? U.x*max(1.,floor(wide*2.+.5)) : U.x*n) : y*2., tooth = abs(fract(along)*2.-1.), g = noise(vec2(lane > .5 ? U.x*wide*3. : U.x*n*1.5, y*3.-time*2.2)), h = noise(vec2(U.x*n*.7+7., y*1.6-time*.9));
+        float at = q*d*1.04+(g-.5)*.22, full = smoothstep(.03,-.03, y-at), front = smoothstep(.34,0.,at-y)*full, vein = smoothstep(.1,.0,abs(g*.6+h*.4-.5))*full*(.45+.55*room), flare = smoothstep(.8,1.,q);
+        float rim = 1.-smoothstep(.055,.085,D), teeth = smoothstep(.0,.12, .1+tooth*.24-D)*step(.1,D)*room, line = smoothstep(.03,.012,abs(D-.4))*room, dark = room*step(D,.36)*(1.-max(rim,teeth));
+        c = vTint.rgb*mix(.78,.97,full); c = mix(c, vec3(1.,.42,.08), vein*.6); c = mix(c, vec3(1.,.72,.32), front*.8); c = mix(c, vTint.rgb*.34, dark*.85); c = mix(c, mix(vec3(1.,.2,.08), vec3(1.,.78,.4), .25+.75*flare), teeth*.9); c = mix(c, vec3(1.,.8,.45), max(rim, line*.7)*(.75+.25*flare)); c += vec3(.3,.12,.03)*flare*full;
+        a = max(mix(.74,.95,full), max(max(rim,teeth),max(line,dark*.9)))*smoothstep(0.,.06,q)*1.25; } }
     gl_FragColor = vec4(c, a*.8);`,
   ring: `vec2 q = vU*2.-1.; float r = length(q), a = atan(q.x,q.y); float b = smoothstep(.62,.66,r)*(1.-smoothstep(.74,.78,r))*step(.32, abs(a)); float tip = step(.7,q.y)*step(abs(q.x),(1.-q.y)*.75); gl_FragColor = vec4(vTint.rgb, vTint.a*max(max(b,tip), .16*(1.-smoothstep(.5,.66,r))));`,
 };
