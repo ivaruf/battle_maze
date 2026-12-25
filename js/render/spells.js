@@ -81,20 +81,20 @@ export function createSpells(scene, paint, { quad, bit, burst, ring }) {
       for (const b of world.bolts) {
         const W = ARMS[b.weapon], x = b.px + (b.x - b.px) * part, z = b.pz + (b.z - b.pz) * part; if (b.done || !open(x, z)) continue;
         if (W.thrown) { along(javelin, x, 1.1, z, b.dx, 0, b.dz, 1, 0, [1, 1, 1], 1); continue; }
-        const side = b.team < 0 ? 1 : b.team, rgb = TEAMS[side].rgb, t = 6 + side, fire = !!W.blast || !!W.fan, s = W.size, gone = W.range - b.left;
+        const side = b.team < 0 ? 1 : b.team, rgb = TEAMS[side].glow, t = 6 + side, fire = !!W.blast || !!W.fan, s = W.size, gone = W.range - b.left;
         if (fire) comet(x, 1.05, z, b.dx, 0, b.dz, s * (W.blast ? 2.3 : 2), 2, rgb, 0.98, gone); else if (W.cold) comet(x, 1.05, z, b.dx, 0, b.dz, 0.55, 3, rgb, 0.98, gone), along(shard, x, 1.05, z, b.dx, 0, b.dz, 0.72, spin * 0.5 + b.id, rgb, 1.22); else comet(x, 1.05, z, b.dx, 0, b.dz, 0.6, 1, rgb, 0.98, gone), along(gem, x, 1.05, z, b.dx, 0, b.dz, 0.56, spin + b.id, rgb, 1.4);
         flat(pool, x, 0.06, z, 1.6, fire ? [1, 0.5, 0.15] : W.cold ? [0.35, 0.75, 1] : rgb, 0.5);
         if (puffs && Math.random() < (fire ? 0.8 : 0.5)) bit(x - b.dx * 0.3, 1.05, z - b.dz * 0.3, b.dx * 2 + (Math.random() - 0.5) * 3, 1 + Math.random() * 2, b.dz * 2 + (Math.random() - 0.5) * 3, 0.32, 0.05, 0, fire ? 0 : W.cold ? 5 : t);
       }
       for (const b of world.zones) {
-        const W = ARTS[b.weapon]; if (!W.delay || b.t < 1 || b.t > b.wind || !open(b.x, b.z)) continue; const q = Math.min(1, (b.wind - b.t + part) / b.wind), rgb = TEAMS[b.team].rgb, foe = mine !== null && b.team !== mine, kind = SEAL[b.weapon];
+        const W = ARTS[b.weapon]; if (!W.delay || b.t < 1 || b.t > b.wind || !open(b.x, b.z)) continue; const q = Math.min(1, (b.wind - b.t + part) / b.wind), rgb = TEAMS[b.team].glow, foe = mine !== null && b.team !== mine, kind = SEAL[b.weapon];
         if (kind !== undefined) seal(b.x, b.z, W.r * (foe ? 1 : 1.06 - 0.06 * q), foe ? kind + BARE : kind, foe ? [1, 0.62, 0.3] : rgb, (foe ? 0.6 : 0.5) + 0.45 * q);
         if (kind !== FIRE) continue; // burning rock on its way down
         const big = b.weapon === "storm" ? 1 : 0.62, y = 0.4 + (1 - q) * 15, x = b.x + (1 - q) * 3.4, z = b.z + (1 - q) * 5; comet(x, y, z, -3.4, -15, -5, big * 1.7, 2, rgb); along(rock, x, y, z, 0.3, 1, 0.2, big * 0.62, spin * 0.7 + b.x, rgb, 1.12);
         flat(pool, b.x, 0.065, b.z, (1.2 + q * 3) * big, [1, 0.5, 0.12], q * 0.6); if (puffs) bit(x, y, z, 1 + Math.random() * 2, 5, 1 + Math.random() * 2, 0.4, 0.09, 0, 0);
       }
       for (const k of world.live) { // a mage calling down something great stands in a seal of their own
-        const kind = SEAL[k.using]; if (kind === undefined || k.using === "leap" || k.state !== "windup" || !k.alive) continue; const at = mind[k.id]; if (at.seen < 0.5) continue; const p = 1 - (k.t - part) / k.wind; seal(at.x, at.z, 0.7 + 0.8 * Math.min(1, p * 1.6), mine !== null && k.team !== mine ? kind + BARE : kind, TEAMS[k.team].rgb, 0.35 + 0.6 * p, 0.1);
+        const kind = SEAL[k.using]; if (kind === undefined || k.using === "leap" || k.state !== "windup" || !k.alive) continue; const at = mind[k.id]; if (at.seen < 0.5) continue; const p = 1 - (k.t - part) / k.wind; seal(at.x, at.z, 0.7 + 0.8 * Math.min(1, p * 1.6), mine !== null && k.team !== mine ? kind + BARE : kind, TEAMS[k.team].glow, 0.35 + 0.6 * p, 0.1);
       }
       if (aim) {
         const W = ARTS[aim.art], kind = SEAL[aim.art], k = aim.sent ? 0.95 : 0.78 + 0.12 * Math.sin(time * 5); seal(aim.x, aim.z, W.r * (1 + 0.015 * Math.sin(time * 5)), kind, rgbs, k); if (W.wide) seal(aim.x, aim.z, W.wide + W.r, WIDE, rgbs, 0.7, 0.085);

@@ -3,11 +3,11 @@
  * made here, at load, so there are no model files and one place decides what a surface is.
  *
  * Per corner: position, a flat normal, colour (alpha = how much of it is the team's), uv = (metal, kind) and
- * uv2 = metres along the surface, which paint.js turns into courses of stone. kind: 0 plain, 1 stone, 2 glazed cap.
+ * uv2 = metres along the surface, which paint.js turns into courses of stone. kind: 0 plain, 1 stone, 2 the cap of a wall.
  */
 export const C = {
-  stone: [0.11, 0.25, 0.31], stoneDark: [0.08, 0.18, 0.235], mint: [0.35, 0.565, 0.475], mintEdge: [0.27, 0.47, 0.41], brass: [0.88, 0.6, 0.21], brassDark: [0.62, 0.4, 0.13],
-  steel: [0.66, 0.7, 0.75], steelDark: [0.36, 0.4, 0.46], iron: [0.25, 0.28, 0.33], black: [0.05, 0.06, 0.08], leather: [0.32, 0.19, 0.12], wood: [0.42, 0.26, 0.15], cloth: [1, 1, 1], bone: [0.98, 0.95, 0.88], robe: [0.15, 0.17, 0.27], ember: [1, 0.5, 0.14], ice: [0.55, 0.88, 1], glass: [0.8, 0.95, 1],
+  stone: [0.25, 0.255, 0.27], stoneDark: [0.18, 0.185, 0.2], cap: [0.43, 0.43, 0.42], capEdge: [0.3, 0.3, 0.3], capLip: [0.62, 0.6, 0.56], brass: [0.5, 0.35, 0.155], brassDark: [0.38, 0.26, 0.12], trim: [0.7, 0.55, 0.3],
+  steel: [0.52, 0.545, 0.58], steelDark: [0.27, 0.285, 0.31], iron: [0.19, 0.2, 0.22], black: [0.05, 0.06, 0.08], leather: [0.32, 0.19, 0.12], wood: [0.42, 0.26, 0.15], cloth: [1, 1, 1], bone: [0.85, 0.79, 0.66], robe: [0.115, 0.115, 0.14], ember: [1, 0.5, 0.14], ice: [0.55, 0.88, 1], glass: [0.8, 0.95, 1],
 };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const mean = (P) => P.reduce((s, p) => [s[0] + p[0] / P.length, s[1] + p[1] / P.length, s[2] + p[2] / P.length], [0, 0, 0]);

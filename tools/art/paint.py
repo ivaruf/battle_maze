@@ -149,7 +149,16 @@ def surfaces():
         for at in (2, 20 * k, 29 * k): s *= 1 - 0.85 * np.exp(-((d - at) / 1.5) ** 2)[..., None]
         s = screen(s, (np.exp(-((d - 33 * k) / 1.0) ** 2)[..., None] * lite) * 0.7); save(name if STYLES == ["game"] else f"plate-{name}", s, a1, size)
 
+def labyrinth():
+    """ the band of gold alone on its own shadow, for the opening; and with a sword laid over it, for the icon """
+    def hand(name, size, hue):
+        c, a = load(name); n, _ = load(name + "-n"); f = lambda q: cv2.resize(q, (size, size), interpolation=cv2.INTER_AREA if size < q.shape[0] else cv2.INTER_CUBIC); c, a, n = f(c), np.clip(f(a), 0, 1), f(n); return np.clip(engrave(c, a, a * 0, n, hue) * 1.6 + 0.05, 0, 1), a
+    def laid(bg, ba, c, a, s, k): sh = np.clip(blur(cv2.warpAffine(a, np.float32([[1, 0, s * 0.7], [0, 1, s]]), a.shape[::-1]), s * 0.55) * k, 0, 1); al = 1 - (1 - ba) * (1 - sh); return over(bg * (1 - sh)[..., None], c, a), np.maximum(al, a)
+    none = np.zeros((1024, 1024), np.float32); c, a = hand("maze", 1024, (0.9, 0.6, 0.2)); m, ma = laid(np.zeros((1024, 1024, 3), np.float32), none, c, a, 11, 0.85); save("maze", m, ma, 1024)
+    s, sa = hand("sword", 1024, HUE["sword"]); m, ma = laid(m, ma, s, sa, 20, 1.2); global OUT; OUT = os.path.dirname(OUT.rstrip("/")); save("logo", m, ma, 512)
+
 def main(name):
+    if name == "maze": return labyrinth()
     if name == "surfaces": return surfaces()
     rc, ra = load("ring"); rn, _ = load("ring-n"); got = compose(name)
     if STYLES == ["game"]: # the engraving alone, and what you hold once more without its frame, for the small signs
@@ -159,4 +168,4 @@ def main(name):
     for style in STYLES: save(f"{style}-{name}", *medal(style, name, *got, rc, ra, rn))
 if __name__ == "__main__":
     from multiprocessing import Pool
-    with Pool(6) as p: p.map(main, ["surfaces", *HUE], 1)
+    with Pool(6) as p: p.map(main, ["surfaces", *HUE, *(["maze"] if STYLES == ["game"] else [])], 1)

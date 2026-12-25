@@ -86,6 +86,15 @@ Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay k
   score strip and floor. Red is kept for the ground an opponent is about to strike.
 - **Gold means growth, steel means guard** (v0.8.1). A new level is a shaft of gold, a ring over the floor and a bell; everyone who sees you
   sees the light, only you hear it. The guard bar is steel with a shield and notches, so it is never taken for experience.
+- **The world is of the same plate** (Ivar, 2026-12-25: the characters, the theme, the opening and the sides did not match
+  the menus). Weathered grey stone, tarnished bronze, plain steel, a dark sea drawn in lines; no colour is louder than the
+  red of ground about to be struck. Shade is *cut*: `cut()` in `js/render/paint.js` lays an engraver's lines in metres along
+  the surface, so they stay on the stone and the armour when the camera moves. A knight is steel, and the side is worn: the
+  horsehair crest, the shoulders and the tabard.
+- **A side has two colours** (`TEAMS` in `js/config.js`): `rgb` is dyed cloth in the sun; `css`, and `glow` made from it, is
+  the same as light: signs, bars, spells. The shape still says it without either.
+- **The mark of the game** is the labyrinth in gold, with a sword over it: the opening uncovers `art/ui/maze.webp`, the title
+  and the icons (`tools/make-icons.py`) carry `art/logo.webp`. All of it is made by `tools/art`.
 - **Buttons, menus and signs are engravings** (Ivar chose this over oil and ink, 2026-12-25; the three are in
   `design/graphics/`): dark metal, cut lines, a struck gold rim. Each thing is modelled and lit in Blender
   (`tools/art/models.py`) and cut by `tools/art/paint.py` into `art/ui/`. Every attack keeps a colour of its own in the

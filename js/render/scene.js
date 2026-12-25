@@ -17,7 +17,7 @@ const PITCH = 0.98, FOV = 0.5, BITS = 460;
 export function createScene(canvas, map, level) {
   const engine = new BABYLON.Engine(canvas, true, { antialias: true, adaptToDeviceRatio: false, powerPreference: "high-performance" });
   const scale = () => engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, QUALITY_LEVELS[level].dpr)); scale();
-  const scene = new BABYLON.Scene(engine); scene.clearColor = new BABYLON.Color4(0.05, 0.32, 0.42, 1); scene.skipPointerMovePicking = true; scene.autoClear = true;
+  const scene = new BABYLON.Scene(engine); scene.clearColor = new BABYLON.Color4(0.06, 0.085, 0.1, 1); scene.skipPointerMovePicking = true; scene.autoClear = true;
   const camera = new BABYLON.TargetCamera("camera", new BABYLON.Vector3(0, 30, -20), scene); camera.fov = FOV; camera.minZ = 2; camera.maxZ = 260;
   const paint = createPaint(scene); let arena = createArena(scene, paint, map), knights = null, stage = null;
   const aim = new BABYLON.Vector3(0, 0, 0), place = new BABYLON.Vector3(0, 0, 0); let cx = 0, cz = 0, dist = 40, shake = 0, snap = true;
@@ -27,7 +27,7 @@ export function createScene(canvas, map, level) {
   const quad = (name, mat, max = BITS) => { const q = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData(); v.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]; v.uvs = [0, 0, 1, 0, 1, 1, 0, 1]; v.indices = [0, 1, 2, 0, 2, 3]; v.applyToMesh(q); q.material = mat; q.isPickable = false; q.alphaIndex = 9; return new Crowd(q, max); };
   const sparks = quad("sparks", paint.spark), dust = quad("dust", paint.blob), flare = quad("flare", paint.halo);
   const bit = (x, y, z, vx, vy, vz, life, size, kind, hue = 0) => { bits.set([x, y, z, vx, vy, vz, 0, life, size, kind, hue], next * 11); next = (next + 1) % BITS; };
-  const HUES = [[1, 0.6, 0.2], [0.85, 0.75, 0.62], [0.72, 0.42, 1], [0.55, 0.85, 0.35], [1, 0.86, 0.45], [0.5, 0.82, 1], ...TEAMS.map((t) => t.rgb)]; // fire, dust, magic, earth, gold, ice, and from 6 on the sides
+  const HUES = [[1, 0.6, 0.2], [0.85, 0.75, 0.62], [0.72, 0.42, 1], [0.55, 0.85, 0.35], [1, 0.86, 0.45], [0.5, 0.82, 1], ...TEAMS.map((t) => t.glow)]; // fire, dust, magic, earth, gold, ice, and from 6 on the sides
   function burst(x, y, z, yaw, n, power, hue = 0) { n = Math.round(n * QUALITY_LEVELS[level].sparks); for (let i = 0; i < n; i++) { const a = yaw + (Math.random() - 0.5) * 2.4, v = power * (0.35 + Math.random()); bit(x, y, z, Math.sin(a) * v, 1.5 + Math.random() * power * 0.7, Math.cos(a) * v, 0.16 + Math.random() * 0.24, 0.05 + Math.random() * 0.05, 0, hue); } bit(x, y, z, 0, 0, 0, 0.13, 0.55 + power * 0.06, 2, hue); }
   const puff = (x, z, n, s = 0.4) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; bit(x, 0.15, z, Math.sin(a) * 1.4, 0.5, Math.cos(a) * 1.4, 0.4 + Math.random() * 0.3, s * (0.6 + Math.random() * 0.6), 1, 1); } };
   const ring = (x, z, n, v, s, hue) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.28; bit(x, 0.35, z, Math.sin(a) * v, 0.5, Math.cos(a) * v, 0.36, s, 3, hue(i)); } };
@@ -70,7 +70,7 @@ export function createScene(canvas, map, level) {
     resize() { scale(); engine.resize(); },
     /** confirmed events only: nothing here is drawn for a swing that might have landed */
     event(e, mine, shown = true) {
-      knights.event(e); if (!shown) return; if (e.who !== undefined && (stage.units[e.who].team >= 0 || MOBS[stage.units[e.who].kind].fixed)) spells.event(e, TEAMS[side(e)].rgb); const me = e.who === mine || e.whom === mine;
+      knights.event(e); if (!shown) return; if (e.who !== undefined && (stage.units[e.who].team >= 0 || MOBS[stage.units[e.who].kind].fixed)) spells.event(e, TEAMS[side(e)].glow); const me = e.who === mine || e.whom === mine;
       if (e.type === "hit") { burst(e.x, 1.05, e.z, e.yaw, light(e) ? 16 : 26, light(e) ? 6.5 : 8.5); if (me) shake = Math.max(shake, e.whom === mine ? 0.3 : light(e) ? 0.14 : 0.26); }
       if (e.type === "block") { burst(e.x, 1.1, e.z, e.yaw + Math.PI, 12, 5, 4); if (me) shake = Math.max(shake, 0.12); }
       if (e.type === "parry") { burst(e.x, 1.15, e.z, e.yaw + Math.PI, 30, 9, 4); bit(e.x, 1.15, e.z, 0, 0, 0, 0.24, 2.6, 2, 4); if (me) shake = Math.max(shake, 0.22); }
@@ -105,7 +105,7 @@ export function createScene(canvas, map, level) {
       if (hero) (tx = hero.x + view.ax * 2.1), (tz = hero.z + view.az * 1.7 + 0.4), (panX += ((q?.drag ? (q.x - hero.x) * 0.4 : 0) - panX) * (1 - Math.exp(-dt * 6))), (panZ += ((q?.drag ? (q.z - hero.z) * 0.5 : 0) - panZ) * (1 - Math.exp(-dt * 6))), (tx += panX), (tz += panZ), /* a thumb can point further than the screen shows: the picture follows */ (td = (wide > 1 ? 23.5 : 42 - 14 * wide) * (view.win ? 0.82 : 1) * (wide > 1.9 ? 0.9 : 1)); else (tx = wide > 1.1 ? -4.5 : 0), (tz = wide > 1.1 ? 0 : -8.5), (td = wide > 1 ? 27 : 30), (shake = 0); // behind a menu the camera stands still over the arena
       const e = snap ? 1 : 1 - Math.exp(-dt * (hero ? 7 : 0.7)); cx += (tx - cx) * e; cz += (tz - cz) * e; dist += (td - dist) * (snap ? 1 : 1 - Math.exp(-dt * 2.5)); snap = false; shake *= Math.exp(-dt * 11);
       const sx = Math.sin(time * 71) * shake, sz = Math.cos(time * 83) * shake; aim.set(cx + sx, 0.6, cz + sz); place.set(cx + sx, 0.6 + Math.sin(PITCH) * dist, cz + sz - Math.cos(PITCH) * dist); camera.position.copyFrom(place); camera.setTarget(aim);
-      arena.look(hero, stage.shut, dt); spells.frame(stage, knights.mind, dt, time, part, view.open, placing ? held : null, view.mine === null ? null : stage.knights[view.mine].team, view.mine === null ? null : TEAMS[stage.knights[view.mine].team].rgb); drawRises(dt); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
+      arena.look(hero, stage.shut, dt); spells.frame(stage, knights.mind, dt, time, part, view.open, placing ? held : null, view.mine === null ? null : stage.knights[view.mine].team, view.mine === null ? null : TEAMS[stage.knights[view.mine].team].glow); drawRises(dt); drawBits(dt); paint.frame(time, camera, engine, hero ? hero.x : 0, hero ? hero.z : -99, hero ? 1 : 0); scene.render();
     },
   };
 }

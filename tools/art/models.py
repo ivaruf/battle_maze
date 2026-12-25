@@ -147,6 +147,13 @@ def star(M): # the seal over an attack not chosen yet
     V, F = [(0, -0.42, 0)], []
     for i in range(16): a = i / 16 * math.tau; r = (1.75 if i % 4 == 0 else 1.20) if i % 2 == 0 else 0.62; V.append((math.sin(a) * r, 0, math.cos(a) * r))
     F = [(0, i + 1, (i + 1) % 16 + 1) for i in range(16)]; return [obj("star", V, F, M["brass"]), tube("hoop", [(math.sin(i / 60 * math.tau) * 0.82, -0.02, math.cos(i / 60 * math.tau) * 0.82) for i in range(60)], 0.05, M["iron"], closed=True), ball(0, -0.40, 0, 0.17, M["steel"])]
+def maze(M): # the labyrinth of the opening and the icon: one band of gold, wound inwards (js/intro.js walks the same path; 16 of its units fill the picture)
+    P = [(-6, 7), (-6, -6), (6, -6), (6, 6), (-4, 6), (-4, -4), (4, -4), (4, 4), (-2, 4), (-2, -2), (2, -2), (2, 2), (0, 2), (0, 0)]; n = len(P); u = 0.25
+    way = [(math.copysign(1, b[0] - a[0]) if b[0] != a[0] else 0, math.copysign(1, b[1] - a[1]) if b[1] != a[1] else 0) for a, b in zip(P, P[1:])]
+    def side(i, k): # the point k to the side of a corner, cut to a mitre; the ends are square
+        if i in (0, n - 1): d = way[0] if i == 0 else way[-1]; e = -0.46 if i == 0 else 0.46; return (P[i][0] + d[0] * e - d[1] * k, P[i][1] + d[1] * e + d[0] * k)
+        a, b = way[i - 1], way[i]; return (P[i][0] - (a[1] + b[1]) * k, P[i][1] + (a[0] + b[0]) * k)
+    band = loft("band", [[(x * u, -h, -y * u) for k, h in ((-0.46, 0), (-0.46, 0.06), (-0.20, 0.17), (0.20, 0.17), (0.46, 0.06), (0.46, 0)) for x, y in [side(i, k)]] for i in range(n)], M["brass"], bevel=0.008); return [band]
 def ring(M, inner="brass"): # the frame round a button: a hammered band with rivets
     parts = [lathe("band", [(1.0, -0.10), (1.03, 0.05), (1.10, 0.13), (1.21, 0.13), (1.28, 0.05), (1.30, -0.10), (1.0, -0.10)], M["iron"], 120, caps=False, fold=lambda a, z: 1 + 0.006 * math.sin(a * 23) + 0.005 * math.sin(a * 41 + 1)), tube("lip", [(math.sin(i / 90 * math.tau) * 1.005, math.cos(i / 90 * math.tau) * 1.005, 0.08) for i in range(90)], 0.042, M[inner], closed=True)]
     parts += [ball(math.sin(a) * 1.155, math.cos(a) * 1.155, 0.12, 0.058, M[inner], 1, 1, 0.8) for a in (i / 8 * math.tau + math.tau / 16 for i in range(8))]; return parts
@@ -182,6 +189,7 @@ def scene(name, M):
     if name == "storm": group(rock(M, 0.98), (-0.42, 0, -0.48), (0.4, 0.2, 0), 1)
     if name == "meteor":
         for p, s, k in (((-0.55, -0.6, -0.72), 0.62, 1), ((0.85, 0, 0.35), 0.43, 2), ((-0.95, 0.4, 0.78), 0.33, 3)): group(rock(M, s, k), p, (k, 0.3, 0))
+    if name == "maze": maze(M)
     if name in ("ring", "coin"): group(ring(M, "brass"), (0, 0, 0), (r(90), 0, 0), 1.52)
     if name == "panel": board(M, 4, 4, "plank", 7)
     if name == "plate": board(M, 4, 1.0, "plank", 1, 0.10, 0.34)
@@ -192,16 +200,16 @@ def light(name, loc, energy, size, color, S):
 def shoot(name):
     bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; M = palette(); flat = name in ("panel", "plate", "gold"); scene(name, M); [m.update_tag() for m in M.values()]
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); S.collection.objects.link(cam); S.camera = cam; cam.location = (0, -9, 0); cam.rotation_euler = (math.pi / 2, 0, 0)
-    if flat or name == "ring": cam.data.type = "ORTHO"; cam.data.ortho_scale = 4.0
+    if flat or name in ("ring", "maze"): cam.data.type = "ORTHO"; cam.data.ortho_scale = 4.0
     else: cam.data.lens = 80
     light("key", (-4, -5, 5), 720, 2.2, (1, 0.90, 0.76), S); light("fill", (4, -6, -1), 90, 5, (0.65, 0.78, 1), S)
     if not flat: light("edge", (4, 3.5, 2.5), 900, 2, (0.55, 0.75, 1), S); light("under", (-3, 3, -3.5), 260, 2, (1, 0.6, 0.35), S)
     w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; N, L = w.node_tree.nodes, w.node_tree.links; g, co, sp, ra = N.new("ShaderNodeBackground"), N.new("ShaderNodeTexCoord"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeValToRGB") # a sky and a floor for the steel to mirror
     L.new(co.outputs["Generated"], sp.inputs[0]); L.new(sp.outputs["Z"], ra.inputs[0]); L.new(ra.outputs[0], g.inputs[0]); e = ra.color_ramp.elements; e[0].color = (0.05, 0.035, 0.025, 1); e[1].color = (0.75, 0.86, 1, 1); x = e.new(0.12); x.color = (0.10, 0.10, 0.12, 1); g.inputs[1].default_value = 0.55; out = next((n for n in N if n.type == "OUTPUT_WORLD"), None) or N.new("ShaderNodeOutputWorld"); L.new(g.outputs[0], out.inputs[0])
-    S.render.engine = "CYCLES"; S.cycles.samples = 96; S.cycles.use_denoising = True; S.render.film_transparent = True; S.render.resolution_x, S.render.resolution_y = (SIZE, SIZE) if name not in ("plate", "gold") else (SIZE, SIZE // 4); S.render.image_settings.file_format = "PNG"; S.render.image_settings.color_mode = "RGBA"; S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Punchy"
+    S.render.engine = "CYCLES"; S.cycles.samples = 96; S.cycles.use_denoising = True; S.render.film_transparent = True; S.render.resolution_x, S.render.resolution_y = (1024, 1024) if name == "maze" else (SIZE, SIZE) if name not in ("plate", "gold") else (SIZE, SIZE // 4); S.render.image_settings.file_format = "PNG"; S.render.image_settings.color_mode = "RGBA"; S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Punchy"
     try: p = bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type = "METAL"; p.get_devices(); [setattr(d, "use", True) for d in p.devices]; S.cycles.device = "GPU"
     except Exception as e: print("CPU", e)
     S.render.filepath = f"{OUT}/{name}.png"; bpy.ops.render.render(write_still=True)
     n = bpy.data.materials.new("normals"); n.use_nodes = True; T, K = n.node_tree.nodes, n.node_tree.links; T.clear(); geo, mul, em, o = T.new("ShaderNodeNewGeometry"), T.new("ShaderNodeVectorMath"), T.new("ShaderNodeEmission"), T.new("ShaderNodeOutputMaterial"); mul.operation = "MULTIPLY_ADD"; mul.inputs[1].default_value = mul.inputs[2].default_value = (0.5,) * 3; K.new(geo.outputs["Normal"], mul.inputs[0]); K.new(mul.outputs[0], em.inputs[0]); K.new(em.outputs[0], o.inputs[0])
     S.view_layers[0].material_override = n; S.cycles.samples = 16; S.cycles.use_denoising = False; S.view_settings.look = "None"; S.view_settings.view_transform = "Raw"; S.render.filepath = f"{OUT}/{name}-n.png"; bpy.ops.render.render(write_still=True)
-for name in ONLY or ["sword", "shield", "charge", "whirl", "leap", "staff", "blink", "frost", "storm", "meteor", "axe", "mace", "ember", "ice", "brace", "quake", "fan", "none", "cancel", "ring", "panel", "plate", "gold"]: shoot(name)
+for name in ONLY or ["sword", "shield", "charge", "whirl", "leap", "staff", "blink", "frost", "storm", "meteor", "axe", "mace", "ember", "ice", "brace", "quake", "fan", "none", "cancel", "maze", "ring", "panel", "plate", "gold"]: shoot(name)

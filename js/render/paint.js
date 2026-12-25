@@ -9,6 +9,8 @@ const NOISE = `float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot
 const COMMON = `
   const vec3 SUN = normalize(vec3(${SUN.join(",")}));
   ${NOISE}  float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y*2., 4.), b = mod(q.x*3. + q.y, 4.); return (a*4. + b + .5) / 16.; }
+  // an engraver's shade: lines cut across a surface, p in metres along it, wider the darker it is (0..1)
+  float cut(vec2 p, float dark){ float l = abs(fract(p.x*.62 + p.y*.78 + (noise(p*.22)-.5)*.8) - .5)*2.; return 1. - .42*smoothstep(dark+.16, dark-.16, l)*smoothstep(.04, .2, dark); }
   #ifdef FOG
   // what your knight sees (sight.js): 1 in the open, 0 behind stone. past lets a wall's own top count as seen
   uniform sampler2D sight; uniform vec3 hero; uniform float open;
@@ -18,17 +20,17 @@ const COMMON = `
     for (int i = -2; i <= 2; i++) s += 1. - smoothstep(0., .25, d - reach(a + float(i)*w*.8) - past);
     vec2 q = abs(p.xz) - half_; float sea = smoothstep(-.2, .1, max(q.x, q.y)); // the rocks outside the walls are nobody's secret
     return mix(1., max(s/5.*(1.-smoothstep(23.,27.,d)), sea*.8), open); }
-  vec3 unseen(vec3 c, float v, float keep){ float g = dot(c, vec3(.3,.55,.15)); return mix(mix(vec3(g), c, .45)*vec3(.55,.74,1.)*keep, c, v); }
+  vec3 unseen(vec3 c, float v, float keep){ float g = dot(c, vec3(.3,.55,.15)); return mix(mix(vec3(g), c, .45)*vec3(.66,.74,.86)*keep, c, v); }
   #endif
   vec3 lit(vec3 base, vec3 N, vec3 V, float metal){
     float up = N.y*.5+.5, sun = max(dot(N, SUN), 0.), front = max(dot(N, normalize(vec3(.25,.5,-.8))), 0.);
-    vec3 light = mix(vec3(.34,.38,.5), vec3(.62,.72,.84), up) + vec3(1.,.86,.62)*sun*.72 + vec3(.3,.26,.24)*front;
+    vec3 light = mix(vec3(.27,.29,.35), vec3(.54,.57,.62), up) + vec3(1.,.86,.64)*sun*.8 + vec3(.26,.24,.22)*front;
     vec3 c = base*light;
     vec3 R = reflect(-V, N); float h = R.y*.5+.5;
-    vec3 env = mix(vec3(.2,.27,.36), mix(vec3(.78,.74,.66), vec3(.86,.95,1.), smoothstep(.55,.95,h)), smoothstep(.38,.6,h));
+    vec3 env = mix(vec3(.1,.11,.13), mix(vec3(.72,.68,.6), vec3(.86,.92,.98), smoothstep(.55,.95,h)), smoothstep(.4,.62,h));
     c = mix(c, base*env*1.55, metal*.6);
-    c += vec3(1.,.92,.74)*pow(max(dot(normalize(V+SUN), N), 0.), 38.)*metal*.9;
-    return max(mix(vec3(dot(c, vec3(.3,.55,.15))), c, 1.2), 0.); // the colours of a clear day
+    c += vec3(1.,.92,.74)*pow(max(dot(normalize(V+SUN), N), 0.), 38.)*metal*.6;
+    return max(c, 0.);
   }`;
 const VERT = `precision highp float;
   attribute vec3 position; attribute vec3 normal; attribute vec4 color; attribute vec2 uv; attribute vec2 uv2;
@@ -75,12 +77,18 @@ const FRAG = `precision highp float;
     if (vM.y > .5 && vM.y < 1.5) { // courses of cut stone
       float row = floor(vS.y/.52), u = vS.x/1.05 + mod(row,2.)*.5; vec2 f = vec2(fract(u)*1.05, fract(vS.y/.52)*.52);
       float e = min(min(f.x, 1.05-f.x), min(f.y, .52-f.y)); base *= .86 + .3*hash(vec2(floor(u),row)); base *= mix(.52, 1., smoothstep(.012,.045,e));
-      base += vec3(.05,.09,.1)*smoothstep(.09,.03,abs(e-.06))*max(N.y+.4,0.); base *= .9+.2*noise(vS*6.); base *= .66+.34*smoothstep(0.,1.1,vP.y);
+      base += vec3(.07,.068,.062)*smoothstep(.09,.03,abs(e-.06))*max(N.y+.4,0.); base *= cut(vS*8., .62*smoothstep(1.35,.0,vP.y)); base *= .9+.2*noise(vS*6.); base *= .66+.34*smoothstep(0.,1.1,vP.y);
     } else if (vM.y > 2.5) { base *= .6+.9*noise(vS*3.)*noise(vS*9.+4.)+.3*noise(vS*1.1);
-    } else if (vM.y > 1.5) { // glazed cap: seams, worn edges, a little crackle
-      vec2 g = abs(fract(vS/.75)-.5)*.75; float e = .375-max(g.x,g.y); base *= .92+.16*hash(floor(vS/.75)); base *= mix(.72,1.,smoothstep(.008,.03,e)); base *= .93+.13*noise(vS*5.); base += .06*smoothstep(.62,.8,noise(vS*2.3+7.));
+    } else if (vM.y > 1.5) { // the cap: seams, worn edges, lines cut in towards the joints
+      vec2 g = abs(fract(vS/1.1)-.5)*1.1; float e = .55-max(g.x,g.y), one = hash(floor(vS/1.1)); base *= .88+.22*one; base *= mix(.72,1.,smoothstep(.008,.03,e)); base *= .93+.13*noise(vS*5.); base *= cut(vS*6.5, .34*smoothstep(.55,.9,noise(vS*.8+9.)+.25*one)); base += .05*smoothstep(.06,.03,abs(e-.05));
     }
+    #ifndef TINT
+    if (vM.x > .5) base *= (.72+.45*noise(vS*7.))*cut(vS*24., .3); // bronze, tarnished and cut
+    #endif
     vec3 c = lit(base, N, V, vM.x);
+    #ifdef TINT
+    c *= cut(vS*vec2(17.,21.), .62 - 1.5*dot(c, vec3(.3,.55,.15))); c *= mix(.3, 1., smoothstep(.04, .3, dot(N, V))); // shade cut into armour and cloth, and ink where a form turns away
+    #endif
     c = mix(c, vec3(1.,.97,.86), min(flash,1.)*.75);
     #ifdef FOG
     float top = smoothstep(1.7, 1.95, vP.y); c = unseen(c, inSight(vP + N*.05, mix(.2, 1.75, top)), mix(.26, .42, top));
@@ -93,18 +101,18 @@ const FLOOR = `precision highp float; varying vec3 vP; uniform vec3 eye; uniform
     vec2 p = vP.xz; float d = length(p); vec3 c;
     if (d < ring.x + .6) { // the arena: slabs laid in rings
       float row = floor(d/1.55), n = floor(6.2831*(row+.5)*1.55/1.9), a = (atan(p.x,p.y)/6.2831+.5)*n + row*.5; vec2 f = vec2(fract(a)*6.2831*d/n, fract(d/1.55)*1.55);
-      float e = min(min(f.x, 6.2831*d/n-f.x), min(f.y,1.55-f.y)); c = vec3(.86,.72,.54)*(.9+.17*hash(vec2(floor(a),row))); c *= mix(.76,1.,smoothstep(.01,.05,e));
+      float e = min(min(f.x, 6.2831*d/n-f.x), min(f.y,1.55-f.y)); c = vec3(.55,.495,.415)*(.9+.17*hash(vec2(floor(a),row))); c *= mix(.76,1.,smoothstep(.01,.05,e));
       float band = smoothstep(9.1,9.16,d)*(1.-smoothstep(11.0,11.06,d)); float key = step(.5, fract((atan(p.x,p.y)/6.2831+.5)*36.)); float in_ = smoothstep(9.35,9.4,d)*(1.-smoothstep(10.75,10.8,d));
-      c = mix(c, vec3(.72,.55,.36)*(.93+.14*noise(p*4.)), band*mix(.45,.95,key*in_));
-      vec4 s = texture2D(sunmap, p/13.+.5); if (d < 6.4) { c = mix(c, s.rgb, s.a); vec3 V = normalize(eye - vP); c += vec3(1.,.8,.4)*s.a*step(.6,s.r)*(.02+.4*pow(max(dot(normalize(V+SUN),vec3(0.,1.,0.)),0.),30.)); }
-    } else { // the lanes: broad sandstone flags, worn pale down the middle
+      c = mix(c, vec3(.42,.34,.25)*(.93+.14*noise(p*4.)), band*mix(.45,.95,key*in_));
+      vec4 s = texture2D(sunmap, p/13.+.5); if (d < 6.4) { c = mix(c, s.rgb, s.a); vec3 V = normalize(eye - vP); c += vec3(.9,.7,.4)*s.a*step(.6,s.r)*(.02+.4*pow(max(dot(normalize(V+SUN),vec3(0.,1.,0.)),0.),30.)); }
+    } else { // the lanes: broad flags, worn pale down the middle
       vec2 q = p/1.5; float row = floor(q.y); q.x += hash(vec2(row,3.))*.6; vec2 g = floor(q), f = fract(q)*1.5; if (hash(g+9.) > .55) { f.x = mod(f.x,.75); float hi = min(f.x,.75-f.x); f.x = hi; } else f.x = min(f.x,1.5-f.x);
-      float e = min(f.x, min(f.y,1.5-f.y)); c = vec3(.82,.68,.52)*(.88+.2*hash(g)); c *= mix(.74,1.,smoothstep(.01,.05,e));
+      float e = min(f.x, min(f.y,1.5-f.y)); c = vec3(.53,.48,.41)*(.88+.2*hash(g)); c *= mix(.74,1.,smoothstep(.01,.05,e));
     }
     vec2 t = vec2(vP.x/half_.x, vP.z/half_.y)*.5+.5; vec4 dye = texture2D(stain, t); c = mix(c, dye.rgb/max(dye.a,.01)*(.55+.6*dot(c,vec3(.3,.55,.15))), dye.a); // rugs, mosaic, petals: the joints of the stone show through
     c *= .93+.14*noise(p*2.1); c *= .97+.06*noise(p*17.);
     float sh = texture2D(baked, t).r;
-    c *= mix(vec3(.4,.45,.62), vec3(1.08,1.02,.94), sh);
+    c *= mix(vec3(.4,.43,.5), vec3(1.12,1.04,.92), sh); c *= cut(p*6., .56*(1.-sh)); // the shadows are lines as well
     c = unseen(c, inSight(vP, .1), .3);
     gl_FragColor = vec4(c,1.);
   }`;
@@ -112,9 +120,9 @@ const SEA = `precision highp float; varying vec3 vP; uniform float time; uniform
   void main(){
     vec2 p = vP.xz; vec2 q = abs(p)-half_-vec2(1.5); float d = length(max(q,0.))+min(max(q.x,q.y),0.);
     float n = noise(p*.35+vec2(time*.18,time*.1))*.6+noise(p*.9-vec2(time*.25,-time*.12))*.4;
-    vec3 c = mix(vec3(.12,.55,.58), vec3(.035,.3,.42), smoothstep(0.,16.,d+n*5.)); c += .1*smoothstep(.62,.7,n);
-    float foam = smoothstep(1.9,1.2,d + n*2.2 - .7*sin(time*.9+n*5.)); c = mix(c, vec3(.9,.97,.95), foam*.85);
-    c += vec3(1.,.93,.75)*smoothstep(.84,.95,noise(p*vec2(2.2,4.6)+vec2(-time*.5,time*.4))*(.55+.6*noise(p*.4+3.)))*.4;
+    vec3 c = mix(vec3(.13,.18,.2), vec3(.045,.07,.09), smoothstep(0.,16.,d+n*5.)); float w = abs(fract(n*9.)-.5)*2.; c += vec3(.1,.115,.12)*smoothstep(.72,.95,w)*(.35+.65*smoothstep(.35,.7,n)); // lines of water, as on an old chart
+    float foam = smoothstep(1.9,1.2,d + n*2.2 - .7*sin(time*.9+n*5.)); c = mix(c, vec3(.62,.64,.62), foam*.7);
+    c += vec3(.8,.76,.66)*smoothstep(.84,.95,noise(p*vec2(2.2,4.6)+vec2(-time*.5,time*.4))*(.55+.6*noise(p*.4+3.)))*.4;
     gl_FragColor = vec4(c,1.);
   }`;
 const FLAT_V = `precision highp float; attribute vec3 position; #include<instancesDeclaration>

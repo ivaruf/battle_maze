@@ -1,11 +1,11 @@
 /*
- * intro.js — the opening sting: a labyrinth draws itself in brass from the outside in, and when the line reaches the
+ * intro.js — the opening sting: a labyrinth engraved in gold (art/ui/maze.webp, made by tools/art) is uncovered from the outside in, and when the line reaches the
  * middle the heart lights up and the curtain opens onto the game. It loops: the line then drains into the middle and
  * starts again, so it can stay up for as long as an update takes.
  *
  * NOTHING HERE IS DRAWN PER FRAME. The game boots underneath and holds the main thread for long stretches, and the
- * first version, a canvas painted from requestAnimationFrame, stood still with it. Every wall is a plain bar moved by
- * transform and opacity alone, so the browser's compositor keeps the line going whatever the main thread is doing.
+ * first version, a canvas painted from requestAnimationFrame, stood still with it. Every stretch is a window
+ * slid over its piece of the picture while the piece slides back as much, by transform alone, so the browser's compositor keeps the line going whatever the main thread is doing.
  *
  * THE FIRST FRAME OF THE GAME IS THE WORST: every shader is built then, and that stalls the graphics chip the bars
  * move on too. So the game draws nothing while data-shut is set (js/main.js). It is lifted when the light is home and
@@ -31,35 +31,29 @@
   function box(x, y, w, h) { return "left:" + u(x) + ";top:" + u(y) + ";width:" + u(w) + ";height:" + u(h) + ";"; }
   function lap(e, frames) { return e.animate(frames, { duration: LAP, iterations: Infinity }); }
 
-  function bar(maze, i, wide, colour, dx, dy) {
-    var a = P[i - 1], b = P[i], h = wide / 2, sx = Math.sign(b[0] - a[0]), sy = Math.sign(b[1] - a[1]);
-    var e = el(maze, box(Math.min(a[0], b[0]) - h + dx, Math.min(a[1], b[1]) - h + dy, Math.abs(b[0] - a[0]) + wide, Math.abs(b[1] - a[1]) + wide) +
-      "background:" + colour + ";transform-origin:" + (sx < 0 ? "100%" : "0") + " " + (sy < 0 ? "100%" : "0"));
-    var none = sx ? "scale(0,1)" : "scale(1,0)", still = "translate(0%,0%) ", past = "translate(" + sx * 100 + "%," + sy * 100 + "%) ";
-    return lap(e, [
-      { transform: still + none, offset: 0 }, { transform: still + none, offset: drawn(L[i - 1]) }, { transform: still + "scale(1,1)", offset: drawn(L[i]) },
-      { transform: still + "scale(1,1)", offset: drained(L[i - 1]) }, { transform: past + none, offset: drained(L[i]) }, { transform: past + none, offset: 1 },
-    ]);
+  /** one stretch of the way: a window as large as the stretch, and in it that part of the picture (16 of our units across) */
+  function bar(maze, i) {
+    var a = P[i - 1], b = P[i], h = 0.86, sx = Math.sign(b[0] - a[0]), sy = Math.sign(b[1] - a[1]), x = Math.min(a[0], b[0]) - h, y = Math.min(a[1], b[1]) - h, w = Math.abs(b[0] - a[0]) + 2 * h, t = Math.abs(b[1] - a[1]) + 2 * h;
+    var pane = el(maze, box(x, y, w, t) + "overflow:hidden"), art = el(pane, "inset:0;background:url(art/ui/maze.webp) " + u(-x - 8) + " " + u(-y - 8) + "/" + u(16) + " " + u(16) + " no-repeat");
+    function slide(k) { return [[-1, 0], [-1, drawn(L[i - 1])], [0, drawn(L[i])], [0, drained(L[i - 1])], [1, drained(L[i])], [1, 1]].map(function (s) { return { transform: "translate(" + sx * s[0] * k * 100 + "%," + sy * s[0] * k * 100 + "%)", offset: s[1] }; }); }
+    return [lap(pane, slide(1)), lap(art, slide(-1))];
   }
 
   function raise() {
     if (up) return;
-    var c = document.createElement("div"), maze, bars = [], front, heart, word, calm = 0, last = 0, born = performance.now(), leaving = false;
+    var c = document.createElement("div"), art = new Image(), maze, bars = [], glows, front, heart, word, calm = 0, last = 0, born = performance.now(), leaving = false;
     c.id = "intro"; c.dataset.shut = "";
     c.style.cssText = "position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:none;--u:calc(100vmin/19);background:" +
-      "linear-gradient(rgba(3,14,22,.3) 0 2px,transparent 2px) 50% 50%/100% calc(var(--u)*1.6)," +
-      "linear-gradient(90deg,rgba(3,14,22,.3) 0 2px,transparent 2px 50%) 0 0/calc(var(--u)*3.2) calc(var(--u)*3.2)," +
+      "repeating-linear-gradient(122deg,rgba(214,170,100,.055) 0 1px,transparent 1px 6px)," +
       "radial-gradient(circle at 50% 50%,#2a313b,#161b21 45%,#07090c 85%)";
     maze = el(c, "left:50%;top:50%;width:0;height:0");
-    for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 1.12, "#04121b", 0.14, 0.2));
-    for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 0.86, "#d9952e", 0, 0));
-    for (i = 1; i < P.length; i++) bars.push(bar(maze, i, 0.3, "#ffe09a", 0, 0));
+    for (i = 1; i < P.length; i++) bars = bars.concat(bar(maze, i));
     front = el(maze, box(-2, -2, 4, 4) + "background:radial-gradient(closest-side,rgba(255,240,190,.9),rgba(255,190,80,0))");
-    lap(front, P.map(function (p, n) { return { transform: "translate(" + p[0] * 25 + "%," + p[1] * 25 + "%)", opacity: 1, offset: drawn(L[n]) }; })
-      .concat([{ transform: "translate(0%,0%)", opacity: 0, offset: DRAIN / LAP }, { transform: "translate(0%,0%)", opacity: 0, offset: 1 }]));
+    glows = [lap(front, P.map(function (p, n) { return { transform: "translate(" + p[0] * 25 + "%," + p[1] * 25 + "%)", opacity: 1, offset: drawn(L[n]) }; })
+      .concat([{ transform: "translate(0%,0%)", opacity: 0, offset: DRAIN / LAP }, { transform: "translate(0%,0%)", opacity: 0, offset: 1 }]))];
     heart = el(maze, box(-9, -9, 18, 18) + "background:radial-gradient(closest-side,rgba(255,236,180,.85),rgba(255,190,80,.35) 35%,rgba(255,190,80,0))");
-    lap(heart, [{ transform: "scale(.2)", opacity: 0, offset: 0 }, { transform: "scale(.2)", opacity: 0, offset: (DRAWN - 120) / LAP }, { transform: "scale(.8)", opacity: 1, offset: (DRAWN + 200) / LAP }, { transform: "scale(1)", opacity: 0, offset: (DRAIN + 300) / LAP }, { transform: "scale(1)", opacity: 0, offset: 1 }]);
-    word = el(c, "left:0;right:0;bottom:max(3vmin,env(safe-area-inset-bottom));text-align:center;color:#fff7e6;font-weight:800;font-size:17px;text-shadow:0 2px 3px #04121b"); word.setAttribute("role", "status");
+    glows.push(lap(heart, [{ transform: "scale(.2)", opacity: 0, offset: 0 }, { transform: "scale(.2)", opacity: 0, offset: (DRAWN - 120) / LAP }, { transform: "scale(.8)", opacity: 1, offset: (DRAWN + 200) / LAP }, { transform: "scale(1)", opacity: 0, offset: (DRAIN + 300) / LAP }, { transform: "scale(1)", opacity: 0, offset: 1 }]));
+    word = el(c, "left:0;right:0;bottom:max(3vmin,env(safe-area-inset-bottom));text-align:center;color:#f7e9c8;font-weight:700;font-size:18px;text-shadow:0 2px 3px #07090c"); word.setAttribute("role", "status");
 
     function gone() { if (!up) return; up = null; c.remove(); window.removeEventListener("pointerdown", press, true); window.removeEventListener("keydown", press, true); }
     function open() {
@@ -77,6 +71,9 @@
       if (!("shut" in c.dataset)) { if (calm > 6) open(); }
       else if (at > HOME && at < DRAIN && window.battleMaze && document.readyState === "complete") { bars.forEach(function (b) { b.pause(); }); calm = 0; delete c.dataset.shut; }
     }
+    // the line waits for its picture, but not for long
+    function go() { if (!glows) return; bars.concat(glows).forEach(function (b) { b.play(); }); glows = null; }
+    bars.concat(glows).forEach(function (b) { b.pause(); }); art.src = "art/ui/maze.webp"; art.decode().then(go, go); setTimeout(go, 900);
     up = c; document.body.appendChild(c); window.addEventListener("pointerdown", press, true); window.addEventListener("keydown", press, true);
     setTimeout(gone, STUCK); requestAnimationFrame(watch);
   }
