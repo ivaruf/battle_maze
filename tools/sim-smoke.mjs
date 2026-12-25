@@ -121,11 +121,19 @@ if (on("rules")) { const m = createMatch({ seed: 7, perTeam: 4, humans: [0], rol
 if (on("rules")) console.log(JSON.stringify(v.stats));
 if (on("yard")) { // the training ground: straw stands still, falls, is put up again, and every special attack is soon back
   for (const role of ["knight", "mage"]) for (const picks of [1, 2]) {
-    const m = createMatch({ seed: 3, maze: "yard", teams: 1, perTeam: 1, humans: [0], role, level: LEVEL.top, delve: 1e9, ticks: 1e9, countdown: 1 }), w = m.world, k = w.knights[0], seen = new Set(), straw = w.units.filter((u) => u.kind); let felled = 0, back = 0;
+    const m = createMatch({ seed: 3, maze: "yard", teams: 1, perTeam: 1, humans: [0], role, level: LEVEL.top, delve: 1e9, ticks: 1e9, countdown: 1 }), w = m.world, k = w.knights[0], seen = new Set(), straw = w.units.filter((u) => u.kind === "dummy"); let felled = 0, back = 0;
     assert(straw.length > 8 && w.stands.every((s) => !w.map.blocked(s.x, s.z)) && !w.map.blocked(k.x, k.z), "everything stands on open ground");
     for (let i = 0; i < 4000; i++) { const near = straw.filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - k.x, a.z - k.z) - Math.hypot(b.x - k.x, b.z - k.z))[0], d = near ? Math.hypot(near.x - k.x, near.z - k.z) : 0, aim = near ? Math.atan2(near.x - k.x, near.z - k.z) : 0, go = d > 1.6 ? 1 : 0;
-      for (const e of m.step({ 0: { mx: Math.sin(aim) * go, mz: Math.cos(aim) * go, aim, attack: i % 40 < 5, art: i % 90 === 60 ? 1 + ((i / 90) | 0) % 3 : 0, pick: i < 9 ? picks : 0, far: d } })) { if (e.who === 0) seen.add(e.weapon); if (e.type === "slain") felled++; if (e.type === "spawn" && e.who) back++; assert(e.whom !== 0 && e.type !== "gates" && e.type !== "end", "nothing there strikes back or ends"); } }
+      for (const e of m.step({ 0: { mx: Math.sin(aim) * go, mz: Math.cos(aim) * go, aim, attack: i % 40 < 5, art: i % 90 === 60 ? 1 + ((i / 90) | 0) % 3 : 0, pick: i < 9 ? picks : 0, far: d } })) { if (e.who === 0) seen.add(e.weapon); if (e.type === "slain") felled++; if (e.type === "spawn" && e.who) back++; assert(e.whom !== 0 || !straw.some((u) => u.id === e.who), "straw does not strike back"); assert(e.type !== "gates" && e.type !== "end", "it does not end"); } }
     for (const a of k.arts) if (a !== "brace") assert(seen.has(a) || a === "blink", `${a} was used`); assert(felled > 5 && back >= felled - 10 && straw.every((o) => !o.alive || Math.hypot(o.x - o.home.x, o.z - o.home.z) < 6), "felled, and up again");
+  }
+  for (const [kind, off] of [["striker", 1.9], ["caster", 9]]) for (const way of ["still", "held", "timed"]) { // the machines: they kill, a guard helps, and a perfect one answers
+    const m = createMatch({ seed: 4, maze: "yard", teams: 1, perTeam: 1, humans: [0], role: "knight", level: LEVEL.top, delve: 1e9, ticks: 1e9, countdown: 1 }), w = m.world, k = w.knights[0], u = w.units.find((o) => o.kind === kind), n = {}, arms = new Set(); let gone = 0, kept = true, held = 0; k.weapon = "mace"; k.shield = true;
+    for (let i = 0; i < 3000; i++) { if (k.alive) (k.x = u.x), (k.z = u.z - off);
+      const b = w.bolts.find((b) => b.team !== 0), near = kind === "striker" ? u.state === "windup" && u.t < 5 : b && Math.hypot(b.x - k.x, b.z - k.z) < 3; held = near ? 6 : held - 1;
+      for (const e of m.step({ 0: { mx: 0, mz: 0, aim: 0, guard: way === "held" || (way === "timed" && held > 0) } })) { if (e.whom === 0 || (e.type === "hit" && e.who === 0)) n[e.type] = (n[e.type] ?? 0) + 1; if (e.who === u.id && e.type === "swing") arms.add(e.weapon); }
+      gone = k.alive ? 0 : gone + 1; assert(gone < 2, "back at once"); kept &&= k.weapon === "mace" && k.shield; assert(u.x === u.home.x && u.z === u.home.z, "bolted down"); }
+    console.log(kind, way, JSON.stringify(n)); assert(kept && arms.size > 1, `${kind}: what you hold is kept, and it changes arms`); if (way === "still") assert(n.defeat > 2 && !n.block, `${kind} kills`); if (way === "held") assert(n.block + n.break > 20 && !n.hit, `${kind} is blocked, until the guard gives`); if (way === "timed") assert(n.parry > 15 && !n.defeat && (kind === "striker" || n.hit > 5), `${kind} is answered`);
   }
   console.log("yard ok");
 }

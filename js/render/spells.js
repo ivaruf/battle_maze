@@ -81,7 +81,7 @@ export function createSpells(scene, paint, { quad, bit, burst, ring }) {
       for (const b of world.bolts) {
         const W = ARMS[b.weapon], x = b.px + (b.x - b.px) * part, z = b.pz + (b.z - b.pz) * part; if (b.done || !open(x, z)) continue;
         if (W.thrown) { along(javelin, x, 1.1, z, b.dx, 0, b.dz, 1, 0, [1, 1, 1], 1); continue; }
-        const rgb = TEAMS[b.team].rgb, t = 6 + b.team, fire = !!W.blast || !!W.fan, s = W.size, gone = W.range - b.left;
+        const side = b.team < 0 ? 1 : b.team, rgb = TEAMS[side].rgb, t = 6 + side, fire = !!W.blast || !!W.fan, s = W.size, gone = W.range - b.left;
         if (fire) comet(x, 1.05, z, b.dx, 0, b.dz, s * (W.blast ? 2.3 : 2), 2, rgb, 0.98, gone); else if (W.cold) comet(x, 1.05, z, b.dx, 0, b.dz, 0.55, 3, rgb, 0.98, gone), along(shard, x, 1.05, z, b.dx, 0, b.dz, 0.72, spin * 0.5 + b.id, rgb, 1.22); else comet(x, 1.05, z, b.dx, 0, b.dz, 0.6, 1, rgb, 0.98, gone), along(gem, x, 1.05, z, b.dx, 0, b.dz, 0.56, spin + b.id, rgb, 1.4);
         flat(pool, x, 0.06, z, 1.6, fire ? [1, 0.5, 0.15] : W.cold ? [0.35, 0.75, 1] : rgb, 0.5);
         if (puffs && Math.random() < (fire ? 0.8 : 0.5)) bit(x - b.dx * 0.3, 1.05, z - b.dz * 0.3, b.dx * 2 + (Math.random() - 0.5) * 3, 1 + Math.random() * 2, b.dz * 2 + (Math.random() - 0.5) * 3, 0.32, 0.05, 0, fire ? 0 : W.cold ? 5 : t);

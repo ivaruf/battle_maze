@@ -7,7 +7,7 @@
 import { Geo, Crowd, C } from "./kit.js";
 import { SUN } from "./paint.js";
 import { createSight } from "./sight.js";
-import { TILE as T, WALL_H as H, TEAMS } from "../config.js";
+import { TILE as T, WALL_H as H, TEAMS, MOBS } from "../config.js";
 import { createRng } from "../sim/rng.js";
 import { SHAPES } from "../icons.js";
 
@@ -158,7 +158,10 @@ function paintDye(scene, map, courts, halls, rng) {
   halls.forEach((c, i) => { const { rgb, shape } = TEAMS[i]; put(c.x, c.z, () => { disc(1.9, css(rgb, 0.85)); hoop(1.65, 0.12, css(pale, 0.9)); sign(shape, 1.05, css(pale, 0.95)); }); });
   put(0, 0, () => { for (let i = 0; i < 72; i++) { const a = ((i + 0.5) / 72) * TAU, own = halls.reduce((b, h, j) => { const d = (q) => Math.abs(Math.atan2(Math.sin(a - Math.atan2(q.x, q.z)), Math.cos(a - Math.atan2(q.x, q.z)))); return d(h) < d(halls[b]) ? j : b; }, 0); g.lineWidth = i % 2 ? 1.36 : 0.5; g.strokeStyle = css(TEAMS[own].rgb, i % 2 ? 0.85 : 0.45); g.beginPath(); g.arc(0, 0, 10.07, a - Math.PI / 2 - TAU / 144, a - Math.PI / 2 + TAU / 144); g.stroke(); } });
   const RUGS = [[[0.85, 0.42, 0.1], [0.98, 0.8, 0.3]], [[0.42, 0.2, 0.62], [0.95, 0.6, 0.85]], [[0.1, 0.32, 0.5], [0.95, 0.72, 0.25]]];
-  for (const c of map.camps) { const [a, b] = RUGS[(c.tier - 1) % 3]; put(c.x, c.z, () => { g.fillStyle = css(a, 0.82); g.fillRect(-1.3, -0.85, 2.6, 1.7); g.fillStyle = css(b, 0.85); for (const x of [-1.12, 0.96]) g.fillRect(x, -0.85, 0.16, 1.7); for (const x of [-0.5, 0, 0.5]) { g.beginPath(); g.moveTo(x, -0.5); g.lineTo(x + 0.25, 0); g.lineTo(x, 0.5); g.lineTo(x - 0.25, 0); g.fill(); } for (let i = 0; i < 9; i++) for (const s of [-1, 1]) g.fillRect(s * 1.36 - 0.06, -0.8 + i * 0.19, 0.12, 0.07); }, (c.id * 1.3) % 0.9 - 0.45); }
+  // where to stand and guard: the reach of the machine that cuts, the lane of the one that casts, and a shield on the floor
+  const post = (s) => { disc(1.05 * s, css([0.08, 0.42, 0.52], 0.9)); hoop(0.92 * s, 0.1 * s, css(pale, 0.95)); g.fillStyle = css([1, 0.8, 0.3], 0.95); g.beginPath(); g.moveTo(0, -0.62 * s); g.quadraticCurveTo(0.3 * s, -0.42 * s, 0.52 * s, -0.44 * s); g.quadraticCurveTo(0.56 * s, 0.3 * s, 0, 0.66 * s); g.quadraticCurveTo(-0.56 * s, 0.3 * s, -0.52 * s, -0.44 * s); g.quadraticCurveTo(-0.3 * s, -0.42 * s, 0, -0.62 * s); g.fill(); }, warn = [0.13, 0.15, 0.2], ochre = [1, 0.74, 0.2]; // never red: that is ground about to be struck
+  for (const c of map.camps) if (MOBS[c.crew[0]].fixed) { const far = c.crew[0] === "caster"; put(c.x, c.z, () => { disc(far ? 1.5 : 2.5, css(warn, 0.5)); hoop(far ? 1.4 : 2.4, 0.2, css(ochre, 0.95), far ? 14 : 22); if (far) for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { g.fillStyle = css(i % 2 ? ochre : warn, 0.85); g.fillRect(s * 1.5 - 0.1, 1.9 + i, 0.2, 1); } }); put(c.x, c.z - (far ? 9 : 2.1), () => post(far ? 1.25 : 1)); }
+  for (const c of map.camps) { if (MOBS[c.crew[0]].fixed) continue; const [a, b] = RUGS[(c.tier - 1) % 3]; put(c.x, c.z, () => { g.fillStyle = css(a, 0.82); g.fillRect(-1.3, -0.85, 2.6, 1.7); g.fillStyle = css(b, 0.85); for (const x of [-1.12, 0.96]) g.fillRect(x, -0.85, 0.16, 1.7); for (const x of [-0.5, 0, 0.5]) { g.beginPath(); g.moveTo(x, -0.5); g.lineTo(x + 0.25, 0); g.lineTo(x, 0.5); g.lineTo(x - 0.25, 0); g.fill(); } for (let i = 0; i < 9; i++) for (const s of [-1, 1]) g.fillRect(s * 1.36 - 0.06, -0.8 + i * 0.19, 0.12, 0.07); }, (c.id * 1.3) % 0.9 - 0.45); }
   for (const s of map.stands) put(s.x, s.z, () => { disc(1.35, css([0.08, 0.42, 0.52], 0.8)); hoop(1.12, 0.2, css([1, 0.76, 0.25], 0.95), 16); });
   for (let i = 0; i < map.w * map.h * 0.22; i++) { const x = (rng() - 0.5) * 2 * map.halfW, z = (rng() - 0.5) * 2 * map.halfH, c = FLOWERS[Math.floor(rng() * 5)]; if (map.at(map.tx(x), map.ty(z)) || Math.hypot(x, z) < map.r + map.th) continue; for (let n = 0; n < 5; n++) put(x + (rng() - 0.5) * 1.3, z + (rng() - 0.5) * 1.3, () => { g.fillStyle = css(c, 0.85); g.beginPath(); g.ellipse(0, 0, 0.1, 0.055, 0, 0, TAU); g.fill(); }, rng() * 3); }
   t.update(true, true); t.hasAlpha = true; t.wrapU = t.wrapV = 0; t.anisotropicFilteringLevel = 4; return t;

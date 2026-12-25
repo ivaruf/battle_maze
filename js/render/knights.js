@@ -14,7 +14,7 @@
  */
 import { Geo, Crowd, C } from "./kit.js";
 import { emblem } from "./arena.js";
-import { TEAMS, TIERS, WEAPONS, ARMS, ARTS, armOf, KNIGHT, HZ } from "../config.js";
+import { TEAMS, TIERS, WEAPONS, ARMS, ARTS, armOf, KNIGHT, MOBS, HZ } from "../config.js";
 
 const MAX = 32, MOB = 44, FAR = 27, L = { arm: 0.27, fore: 0.27, thigh: 0.36, shin: 0.38 }, HIP = 0.76, CHEST = 0.5;
 const RED = [0.93, 0.03, 0.02]; // the ground an opponent is about to strike, and nothing else in the game
@@ -113,6 +113,25 @@ const PIECES = {
     for (const [r, z, c] of [[0.24, 0.315, [0.95, 0.92, 0.84]], [0.165, 0.325, [0.86, 0.2, 0.14]], [0.085, 0.335, [1, 0.82, 0.2]]]) for (const s of [1, -1]) g.face(ring(r).map(([x, y]) => [x, y, s * z]), [0, 1.12, 0], { c });
     g.turned(9, [[1.52, 0.13], [1.62, 0.2, 0.2], [1.8, 0.2, 0.2], [1.95, 0.1]], sack); g.turned(10, [[1.78, 0.31], [1.81, 0.3], [1.83, 0.21], [1.94, 0.18], [2.03, 0.05]], { c: C.steelDark, metal: 0.65 });
   },
+  striker(g) { // a post on an iron-shod cross, with the works in an open cage: it goes nowhere
+    const wood = { c: C.wood }, iron = { c: C.iron, metal: 0.8 }, red = { c: [0.8, 0.16, 0.1] }, cream = { c: [0.95, 0.88, 0.7] };
+    for (const a of [0.785, 2.356]) g.placed(0, 0, 0, a, () => { g.box(0, 0.09, 0, 1.5, 0.18, 0.2, { ...wood, cut: 0.03 }); for (const s of [1, -1]) g.box(s * 0.68, 0.1, 0, 0.2, 0.22, 0.24, { ...iron, cut: 0.03 }); });
+    g.turned(8, [[0.12, 0.3], [0.3, 0.24], [0.42, 0.21], [0.82, 0.19]], wood); for (const [y, c] of [[0.3, red], [0.44, cream], [0.58, red]]) g.turned(8, [[y, 0.245 - y * 0.05], [y + 0.12, 0.24 - y * 0.05]], c);
+    g.turned(10, [[0.8, 0.3], [0.88, 0.34], [0.93, 0.3]], iron); g.turned(8, [[0.9, 0.1], [1.5, 0.1]], iron); g.turned(10, [[1.28, 0.34], [1.34, 0.34], [1.52, 0.2], [1.62, 0.06]], brass); g.turned(8, [[1.58, 0.05], [1.68, 0.09], [1.78, 0.02]], red);
+    for (let i = 0; i < 4; i++) g.placed(0, 0, 0, i * 1.571 + 0.785, () => g.box(0, 1.1, 0.27, 0.05, 0.4, 0.05, brass));
+  },
+  boom(g) { // the arm of it, out along +z, a counterweight behind
+    const iron = { c: C.iron, metal: 0.8 }; g.turned(10, [[-0.09, 0.2], [0.09, 0.2]], brass); g.box(0, 0, 0.12, 0.12, 0.12, 0.92, { c: C.wood, cut: 0.02 }); for (const z of [0.3, 0.52]) g.box(0, 0, z, 0.17, 0.17, 0.08, iron); g.box(0, 0, -0.42, 0.3, 0.3, 0.26, { ...iron, cut: 0.06 });
+    for (let i = 0; i < 10; i++) { const a = i * 0.6283; g.box(Math.sin(a) * 0.22, 0, Math.cos(a) * 0.22, 0.05, 0.08, 0.05, brass); }
+  },
+  caster(g) { // a gun carriage for staffs: two cheeks, a cross-bed and a stone foot with a ring of brass
+    const wood = { c: C.wood }, iron = { c: C.iron, metal: 0.8 }; g.turned(8, [[0, 0.72], [0.14, 0.7], [0.2, 0.6]], { c: C.stone }); g.turned(12, [[0.18, 0.52], [0.25, 0.5]], brass); g.turned(8, [[0.2, 0.24], [0.5, 0.17], [0.62, 0.26]], iron);
+    for (const s of [1, -1]) { g.loft([[[s * 0.3, 0.55, -0.26], [s * 0.42, 0.55, -0.26], [s * 0.42, 0.55, 0.26], [s * 0.3, 0.55, 0.26]], [[s * 0.42, 1.2, -0.12], [s * 0.52, 1.2, -0.12], [s * 0.52, 1.2, 0.12], [s * 0.42, 1.2, 0.12]]], wood); g.box(s * 0.48, 1.18, 0, 0.12, 0.2, 0.28, { ...brass, cut: 0.03 }); } g.box(0, 0.6, 0, 0.86, 0.1, 0.5, { ...wood, cut: 0.02 });
+  },
+  drum(g) { // three staffs go through it, and it turns to the next
+    const N = 12, ring = (r, z) => Array.from({ length: N }, (_, i) => [Math.sin((i / N) * 6.2832) * r, Math.cos((i / N) * 6.2832) * r, z]);
+    for (const [z, r] of [[-0.3, 0.34], [0.22, 0.38]]) g.loft([ring(r - 0.03, z), ring(r, z + 0.02), ring(r, z + 0.1), ring(r - 0.03, z + 0.12)], brass); g.loft([ring(0.26, -0.24), ring(0.3, 0.26)], { c: [0.36, 0.12, 0.1] }); g.loft([ring(0.12, 0.32), ring(0.09, 0.42), ring(0.02, 0.48)], { c: C.iron, metal: 0.8 });
+  },
   rag(g) { g.turned(7, [[-L.arm, 0.078], [-0.1, 0.092], [0.05, 0.1], [0.09, 0.04]], { c: C.cloth, team: 0.75 }); },
   wrist(g) { g.turned(7, [[-0.2, 0.07], [0.02, 0.085]], { c: [0.45, 0.36, 0.26] }); for (const y of [-0.17, -0.09]) g.turned(6, [[y - 0.02, 0.082], [y + 0.02, 0.085]], { c: C.leather }); g.box(0, -L.fore - 0.01, 0.01, 0.1, 0.12, 0.11, { c: [0.7, 0.49, 0.36], cut: 0.03 }); },
   hose(g) { g.turned(7, [[-L.thigh, 0.08], [-0.05, 0.12, 0.125], [0.02, 0.1]], { c: [0.33, 0.29, 0.25] }); },
@@ -143,6 +162,11 @@ export function createKnights(scene, paint, world, stands) {
   const turnTo = (a, b, e) => { let d = (b - a) % 6.2832; if (d > Math.PI) d -= 6.2832; if (d < -Math.PI) d += 6.2832; return a + d * e; };
 
   function pose(k, m, dt, tickPart) {
+    if (MOBS[k.kind]?.fixed) { // the arm is wound back and let go; the drum turns a staff to the top
+      const W = armOf(k), p = k.state === "none" ? 1 : Math.min(1, Math.max(0, 1 - (k.t - tickPart) / (k.state === "windup" ? k.wind : k.state === "stagger" ? KNIGHT.parried : W[k.state] ?? 1))), half = (W.arc ?? 0) / 2, slow = 1 - Math.exp(-dt * 9);
+      const a = k.kind === "caster" ? ((k.look ?? 0) * 6.2832) / 3 : k.state === "windup" ? half * (0.35 + 0.8 * p) : k.state === "active" ? half - W.arc * p : k.state === "recover" ? -half * (1 - p) : k.state === "stagger" ? 2.4 * (1 - p) * Math.cos(p * 14) : 0;
+      m.whirl = 0; m.twist = k.kind === "caster" ? turnTo(m.twist, a, slow * 1.6 > 1 ? 1 : slow * 1.6) : k.state === "active" ? a : m.twist + (a - m.twist) * (1 - Math.exp(-dt * 22)); m.low += ((k.state === "windup" ? -0.14 * p : k.state === "active" ? 0.3 : 0) - m.low) * (k.state === "active" ? 1 : slow); m.kneel += ((k.alive ? 0 : 1) - m.kneel) * slow; return;
+    }
     const W = armOf(k), fast = 1 - Math.exp(-dt * 22), soft = 1 - Math.exp(-dt * 11); let h, d, s, sf, twist = 0, lean = m.run * 0.16, low = 0, e = soft;
     const two = k.weapon === "axe" || k.weapon === "maul", over = k.weapon === "mace" || k.weapon === "maul", bob = Math.sin(m.phase * 2) * 0.03 * m.run;
     // at rest and on the run
@@ -185,7 +209,18 @@ export function createKnights(scene, paint, world, stands) {
   }
 
   const grown = M();
+  /** one of the two machines in the training ground. m.twist: the swing of the arm, or how far the drum has turned; m.low: the recoil */
+  function works(k, m, alpha) {
+    const [r, g, b] = TEAMS[1].rgb, t = alpha >= 1 ? 1 + m.flash * 0.6 : alpha, rock = m.wob * 0.06 * Math.sin(m.wob * 40), big = (x) => { for (let i = 0; i < 16; i++) grown[i] = i % 4 < 3 ? x[i] * 1.3 : x[i]; grown[12] -= m.x * 0.3; grown[14] -= m.z * 0.3; return grown; }, put = (c, x) => c.put(big(x), r, g, b, t); euler(root, m.x, 0, m.z, k.home.yaw, rock - m.kneel * 1.2, 0);
+    if (k.kind === "striker") { put(crowd.striker, root); euler(P, m.x, 1.08, m.z, m.yaw + m.twist, 0, 0); put(crowd.boom, P); const sx = P[8], sz = P[10]; along(Q, m.x + sx * 0.62, 1.08, m.z + sz * 0.62, -sx, 0, -sz, 0, 1, 0.01); put(crowd[k.weapon], Q); }
+    else {
+      euler(root, m.x, 0, m.z, m.yaw, rock - m.kneel * 1.2, 0); put(crowd.caster, root); euler(P, 0, 1.2, m.low, 0, -0.55, m.twist); mul(body, P, root); put(crowd.drum, body);
+      MOBS.caster.arms.forEach((name, i) => { const a = -(i / 3) * 6.2832, x = Math.sin(a) * 0.21, y = Math.cos(a) * 0.21; A.fill(0); A[0] = A[6] = 0.86; A[9] = -0.86; A[12] = x; A[13] = y; A[14] = 0.05; A[15] = 1; mul(Q, A, body); put(crowd[name], Q); if (name === k.weapon && k.alive) A.set(grown), glow(A, k, m, t); });
+    }
+    euler(P, m.x + 0.34, 0.03, m.z - 0.3, 0.85 + Math.PI / 2, 0, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) P[i] *= 1.6; shade.put(P, 0.05, 0.07, 0.16, 0.55 * Math.min(1, alpha));
+  }
   function draw(k, m, team, alpha, time) {
+    if (MOBS[k.kind]?.fixed) return works(k, m, alpha);
     if (k.kind === "dummy") { euler(P, m.x, 0, m.z, m.yaw, -m.kneel * 1.35 - m.wob * 0.42 * Math.cos(m.wob * 22), m.wob * 0.12 * Math.sin(m.wob * 25)); crowd.dummy.put(P, 1, 1, 1, alpha >= 1 ? 1 + m.flash : alpha); euler(P, m.x + 0.3, 0.03, m.z - 0.27, 0.85 + Math.PI / 2, 0, 0); shade.put(P, 0.05, 0.07, 0.16, 0.5 * Math.min(1, alpha)); return; } // it rocks when struck, and is thrown on its back
     const mage = k.role === "mage", boss = k.kind === "captain", low = !!k.kind && !boss, [r, g, b] = team.rgb, t = alpha >= 1 ? 1 + m.flash : alpha, size = k.size ?? 1, hipY = HIP - m.low - m.kneel * 0.32 + Math.abs(Math.cos(m.phase)) * 0.05 * m.run + (m.air ?? 0);
     // a captain is simply larger: every piece is grown about the ground between the feet
@@ -215,7 +250,7 @@ export function createKnights(scene, paint, world, stands) {
 
   /** the head of a staff: a low light always, a gathering one while something is on its way */
   function glow(at, k, m, t) {
-    const y = k.weapon === "staff" ? 1.05 : 1.09, p = k.state === "windup" ? 1 - k.t / k.wind : 0, s = 0.34 + p * 0.75, c = { ember: [1, 0.45, 0.12], ice: [0.35, 0.8, 1] }[k.weapon] ?? TEAMS[k.team].rgb;
+    const y = k.weapon === "staff" ? 1.05 : 1.09, p = k.state === "windup" ? 1 - k.t / k.wind : 0, s = 0.34 + p * 0.75, c = { ember: [1, 0.45, 0.12], ice: [0.35, 0.8, 1] }[k.weapon] ?? (TEAMS[k.team] ?? TEAMS[1]).rgb;
     m.tip = [at[4] * y + at[12], at[5] * y + at[13], at[6] * y + at[14]]; euler(Q, m.tip[0], m.tip[1], m.tip[2], 0, 0.95, 0); for (let i = 0; i < 12; i++) if (i % 4 < 3) Q[i] *= s; halo.put(Q, c[0] * 0.7 + 0.3, c[1] * 0.7 + 0.3, c[2] * 0.7 + 0.3, Math.min(1, t) * (0.45 + p * 0.55));
   }
 

@@ -38,7 +38,15 @@ export function createCamps(w, seed) {
 
   const sees = (m, k, far) => k.alive && hypot(k.x - m.x, k.z - m.z) < far && map.clear(m.x, m.z, k.x, k.z);
   const near = (m, k) => k.alive && hypot(k.x - m.x, k.z - m.z) < CAMP.keep;
+  /** a machine in the training ground: whoever stands in front of it gets one blow after another, never quite in time */
+  function machine(m) {
+    const M = MOBS[m.kind], out = { mx: 0, mz: 0, aim: m.home.yaw, attack: false, guard: false, take: false }, way = (k) => atan2(k.x - m.x, k.z - m.z); if (m.wait > 0) m.wait--;
+    const o = w.knights.find((k) => k.safe === 0 && sees(m, k, M.sees) && Math.abs(wrap(way(k) - m.home.yaw)) < M.cone); if (!o) { m.wait = Math.max(m.wait, 20); return out; }
+    out.aim = way(o); if (m.state !== "none" || m.wait > 0 || Math.abs(wrap(out.aim - m.yaw)) > 0.2) return out;
+    m.look = ((m.look ?? -1) + 1) % M.arms.length; m.weapon = M.arms[m.look]; const W = WEAPONS[m.weapon]; m.wait = W.windup + M.tell + W.active + W.recover + w.camps[m.camp].rng.int(...M.pause); out.attack = true; return out;
+  }
   function think(m) {
+    if (MOBS[m.kind].fixed) return machine(m);
     const c = w.camps[m.camp], W = WEAPONS[m.weapon], out = { mx: 0, mz: 0, aim: m.yaw, attack: false, guard: false, take: false }, home = hypot(m.home.x - m.x, m.home.z - m.z);
     if (m.wait > 0) m.wait--;
     if ((w.tick + m.id) % 8 === 0) {

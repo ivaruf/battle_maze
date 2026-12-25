@@ -2,6 +2,7 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
+// v0.10.0 A larger training ground with two machines to guard against, one that cuts and one that casts.
 // v0.9.1  On touch a placed spell no longer seeks out the nearest enemy, and the thumb has further to go: finer aim.
 // v0.9.0  Spells with bodies, tails and circles of runes; you choose where the great ones fall; and a training ground.
 // v0.8.1  A new level is a shaft of gold and a bell, and the guard bar no longer looks like the experience bar.
@@ -12,7 +13,7 @@
 // v0.7.2  Online, devices no longer go out of step as the gates open.
 // v0.7.1  Raiders no longer hunt a knight who fell and came back far away.
 // v0.7.0  Two to eight teams, painted icons with a colour for each attack, more colour in the maze, and red ground you cannot miss.
-const VERSION = "v0.9.1";
+const VERSION = "v0.10.0";
 const MEDIA_VERSION = "m7";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;

@@ -9,7 +9,7 @@
  * WITH OTHERS (`net`) a session (js/net/session.js) steps the match instead: `sure` is what the host has settled and is
  * told as it is alone, `guess` is this device's own blows, shown at once. Nothing stops such a match: not a menu, not a hidden tab.
  */
-import { DT, HZ, TEAMS, SIZES, KNIGHT, WEAPONS, ARMS, ARTS, ROLES, LEVEL, MATCH, fits } from "./config.js";
+import { DT, HZ, TEAMS, SIZES, KNIGHT, WEAPONS, ARMS, ARTS, ROLES, LEVEL, MOBS, MATCH, fits } from "./config.js";
 import { pic, mark, HUE } from "./icons.js";
 import { t, getLang, setLang, paintStatic } from "./i18n.js";
 import { createMatch, theMap } from "./sim/match.js";
@@ -76,7 +76,7 @@ function handle(e) {
   if (drill && e.type === "hit" && e.who === mine) over.gain(e.x, e.z, e.damage); // what a blow is worth
   if (e.type === "block") audio.play("block", hush);
   if (e.type === "parry") { audio.play("parry", hush); if (e.whom === mine) say(t(e.back ? "returned" : "parried"), "good"); }
-  if (my && WEIGHT[e.type]) { const small = [e.who, e.whom].some((i) => match.world.units[i]?.kind && match.world.units[i].kind !== "captain"); stop = Math.max(stop, small ? 0.018 : ARMS[e.weapon].speed && e.whom !== mine && e.type !== "defeat" ? 0.02 : WEIGHT[e.type]); if (input.fingers) navigator.vibrate?.(e.whom === mine ? 30 : 15); }
+  if (my && WEIGHT[e.type]) { const small = [e.who, e.whom].some((i) => match.world.units[i]?.kind && match.world.units[i].kind !== "captain" && !MOBS[match.world.units[i].kind].fixed); stop = Math.max(stop, small ? 0.018 : ARMS[e.weapon].speed && e.whom !== mine && e.type !== "defeat" ? 0.02 : WEIGHT[e.type]); if (input.fingers) navigator.vibrate?.(e.whom === mine ? 30 : 15); }
   if (e.type === "break") { audio.play("guard-break", hush); if (e.whom === mine) say(t("broken"), "bad"); else if (e.who === mine) say(t("broke"), "good"); }
   if (["hit", "block", "break", "parry"].includes(e.type) && me() && !my && !sees(match.world.units[e.whom]) && Math.hypot(e.x - me().x, e.z - me().z) < 26) over.clash(e.x, e.z, 1);
   if (e.type === "take") { audio.play("take", hush); if (e.who === mine) { say(t("got", e.kind), "good"); paintGear(); } }

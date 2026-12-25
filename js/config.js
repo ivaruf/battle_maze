@@ -114,6 +114,10 @@ export const MOBS = {
   raider: { hp: 25, speed: 0.66, weapon: "cudgel", xp: 8, pause: [20, 55] },
   thrower: { hp: 18, speed: 0.6, weapon: "javelin", xp: 9, pause: [45, 90] },
   dummy: { hp: 260, speed: 0.4, weapon: "cudgel", xp: 0, pause: [99, 99] }, // straw, in the training ground alone (js/sim/yard.js)
+  // the two machines beside it: bolted down (`fixed`), they turn to whoever is in front of them, `sees` metres and `cone` radians to either side,
+  // and use the knights' own `arms` in turn with a Medium bot's tell, so what is learnt here holds outside. might: a level 10's
+  striker: { hp: 900, speed: 0, weapon: "sword", xp: 0, pause: [30, 60], fixed: true, sees: 4, cone: 1.5, tell: 5, might: 1.6, arms: ["sword", "sword", "axe"] },
+  caster: { hp: 900, speed: 0, weapon: "staff", xp: 0, pause: [24, 54], fixed: true, sees: 11.5, cone: 0.5, tell: 5, might: 1.6, arms: ["staff", "ice", "ember"] },
   captain: { hp: 130, speed: 0.62, weapon: "maul", xp: 60, pause: [14, 34], size: 1.22 },
 };
 export const TIERS = [null, { hp: 1, might: 1, xp: 1, rgb: [0.72, 0.5, 0.24] }, { hp: 1.5, might: 1.35, xp: 1.6, rgb: [0.5, 0.34, 0.62] }, { hp: 2.1, might: 1.7, xp: 2.4, rgb: [0.23, 0.24, 0.3] }];

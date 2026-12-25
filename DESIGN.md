@@ -108,6 +108,11 @@ Wi-Fi, on 2026-12-24: smooth. Never tried: more than two devices, or the relay k
 `sim/yard.js`: a round courtyard, level 10, straw dummies in a crowd, in a row and alone, every weapon on a stand. The ordinary rules, but
 special attacks are back in 2 s. Numbers show what a blow did. You can change role, or choose your attacks again. Alone only.
 
+- **Two machines to guard against** (v0.10.0): one cuts (sword, sword, axe), one casts (staff, ice, ember), at level 10 strength and with a Medium
+  bot's tell, so the timing learnt is the timing outside. They wait for whoever is in front of them; a shield on the floor shows where to stand.
+  The pause between blows varies: read the wind-up, do not count. A perfect guard throws the arm back, or sends the spell home.
+- **They kill, and you are back in a tick** with the weapon you held. They are left out of the version fingerprint, like the dummies.
+
 ## Special attacks (v0.6.0)
 
 - **A choice of two at level 3 and 7, one great attack at 10** (`ROLES.arts`). Each pair is two ways to play, not a better and a worse: go

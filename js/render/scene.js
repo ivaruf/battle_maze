@@ -9,7 +9,7 @@ import { createArena } from "./arena.js";
 import { createKnights } from "./knights.js";
 import { createSpells } from "./spells.js";
 import { Crowd } from "./kit.js";
-import { QUALITY_LEVELS, TEAMS, WEAPONS, ARMS } from "../config.js";
+import { QUALITY_LEVELS, TEAMS, WEAPONS, ARMS, MOBS } from "../config.js";
 
 const light = (e) => ["sword", "staff", "cudgel", "javelin"].includes(e.weapon);
 const PITCH = 0.98, FOV = 0.5, BITS = 460;
@@ -59,6 +59,7 @@ export function createScene(canvas, map, level) {
     shine.flush(); wave.flush();
   }
 
+  const side = (e) => { const t = stage.units[e.who].team; return t < 0 ? 1 : t; }; // a machine's magic is an opponent's: coral
   const v0 = new BABYLON.Vector3(), id = BABYLON.Matrix.Identity(), out = new BABYLON.Vector3();
   return {
     engine, scene,
@@ -69,22 +70,22 @@ export function createScene(canvas, map, level) {
     resize() { scale(); engine.resize(); },
     /** confirmed events only: nothing here is drawn for a swing that might have landed */
     event(e, mine, shown = true) {
-      knights.event(e); if (!shown) return; if (e.who !== undefined && stage.units[e.who].team >= 0) spells.event(e, TEAMS[stage.units[e.who].team].rgb); const me = e.who === mine || e.whom === mine;
+      knights.event(e); if (!shown) return; if (e.who !== undefined && (stage.units[e.who].team >= 0 || MOBS[stage.units[e.who].kind].fixed)) spells.event(e, TEAMS[side(e)].rgb); const me = e.who === mine || e.whom === mine;
       if (e.type === "hit") { burst(e.x, 1.05, e.z, e.yaw, light(e) ? 16 : 26, light(e) ? 6.5 : 8.5); if (me) shake = Math.max(shake, e.whom === mine ? 0.3 : light(e) ? 0.14 : 0.26); }
       if (e.type === "block") { burst(e.x, 1.1, e.z, e.yaw + Math.PI, 12, 5, 4); if (me) shake = Math.max(shake, 0.12); }
       if (e.type === "parry") { burst(e.x, 1.15, e.z, e.yaw + Math.PI, 30, 9, 4); bit(e.x, 1.15, e.z, 0, 0, 0, 0.24, 2.6, 2, 4); if (me) shake = Math.max(shake, 0.22); }
       if (e.type === "break") { burst(e.x, 1.1, e.z, e.yaw, 24, 8, 4); puff(e.x, e.z, 5); if (me) shake = Math.max(shake, 0.32); }
       if (e.type === "defeat") { puff(e.x, e.z, 8, 0.5); if (me) shake = Math.max(shake, 0.26); }
-      if (e.type === "cast" && !ARMS[e.weapon].thrown) { const t = 6 + stage.units[e.who].team; burst(e.x + Math.sin(e.yaw) * 0.8, 1.1, e.z + Math.cos(e.yaw) * 0.8, e.yaw, 6, 4, t); }
-      if (e.type === "blink") { const t = 6 + stage.units[e.who].team, n = 14; for (let i = 0; i <= n; i++) { const q = i / n; bit(e.x + (e.tox - e.x) * q, 0.5 + Math.random() * 1.1, e.z + (e.toz - e.z) * q, 0, 0.6, 0, 0.25 + q * 0.25, 0.42, 3, i % 2 ? 2 : t); } bit(e.tox, 1, e.toz, 0, 0, 0, 0.2, 1.7, 2, t); }
-      if (e.type === "burst" && e.weapon === "blink") { const t = 6 + stage.units[e.who].team; ring(e.x, e.z, 18, 8, 0.45, (i) => (i % 2 ? 2 : t)); bit(e.x, 0.9, e.z, 0, 0, 0, 0.2, 2.2, 2, t); return; }
+      if (e.type === "cast" && !ARMS[e.weapon].thrown) { const t = 6 + side(e); burst(e.x + Math.sin(e.yaw) * 0.8, 1.1, e.z + Math.cos(e.yaw) * 0.8, e.yaw, 6, 4, t); }
+      if (e.type === "blink") { const t = 6 + side(e), n = 14; for (let i = 0; i <= n; i++) { const q = i / n; bit(e.x + (e.tox - e.x) * q, 0.5 + Math.random() * 1.1, e.z + (e.toz - e.z) * q, 0, 0.6, 0, 0.25 + q * 0.25, 0.42, 3, i % 2 ? 2 : t); } bit(e.tox, 1, e.toz, 0, 0, 0, 0.2, 1.7, 2, t); }
+      if (e.type === "burst" && e.weapon === "blink") { const t = 6 + side(e); ring(e.x, e.z, 18, 8, 0.45, (i) => (i % 2 ? 2 : t)); bit(e.x, 0.9, e.z, 0, 0, 0, 0.2, 2.2, 2, t); return; }
       if (e.type === "brace") { bit(e.x, 1, e.z, 0, 0, 0, 0.3, 2.4, 2, 4); ring(e.x, e.z, 16, 5, 0.4, () => 4); }
       if (e.type === "burst" && e.weapon === "frost") { bit(e.x, 0.8, e.z, 0, 0, 0, 0.3, 4.4, 2, 5); ring(e.x, e.z, 30, 14, 0.6, () => 5); ring(e.x, e.z, 18, 8, 0.8, () => 5); return; }
       if (e.type === "burst" && e.weapon === "quake") { puff(e.x, e.z, 8, 0.7); ring(e.x, e.z, 14, 6, 0.6, (i) => (i % 2 ? 3 : 1)); for (let i = 0; i < 3; i++) burst(e.x, 0.3, e.z, i * 2.1, 7, 8, i % 2 ? 3 : 1); shake = Math.max(shake, me ? 0.3 : 0.2); return; }
-      if (e.type === "burst" && e.weapon === "leap") { const t = 6 + stage.units[e.who].team; bit(e.x, 0.8, e.z, 0, 0, 0, 0.3, 5.5, 2, 4); ring(e.x, e.z, 30, 16, 0.8, (i) => (i % 3 ? 1 : t)); ring(e.x, e.z, 18, 9, 0.9, () => 4); for (let i = 0; i < 6; i++) burst(e.x, 0.4, e.z, i * 1.05, 9, 11, i % 2 ? 1 : 4); puff(e.x, e.z, 14, 1); shake = Math.max(shake, me ? 0.65 : 0.4); return; }
-      if (e.type === "burst" && e.weapon === "meteor") { const t = 6 + stage.units[e.who].team; bit(e.x, 1, e.z, 0, 0, 0, 0.28, 3.6, 2, 0); ring(e.x, e.z, 16, 9, 0.6, (i) => (i % 3 ? 0 : t)); for (let i = 0; i < 3; i++) burst(e.x, 0.5, e.z, i * 2.1, 7, 9, 0); puff(e.x, e.z, 4, 0.6); shake = Math.max(shake, me ? 0.3 : 0.2); return; }
-      if (e.type === "burst" && e.weapon === "storm") { const t = 6 + stage.units[e.who].team; bit(e.x, 1.2, e.z, 0, 0, 0, 0.34, 5.6, 2, 0); bit(e.x, 0.8, e.z, 0, 0, 0, 0.5, 3.6, 2, t); ring(e.x, e.z, 26, 13, 0.75, (i) => (i % 3 ? 0 : t)); ring(e.x, e.z, 14, 6, 0.9, () => 0); for (let i = 0; i < 5; i++) burst(e.x, 0.6, e.z, i * 1.26, 9, 11, 0); puff(e.x, e.z, 9, 0.8); shake = Math.max(shake, me ? 0.5 : 0.3); return; }
-      if (e.type === "burst") { const hot = !!ARMS[e.weapon].blast, t = ARMS[e.weapon].thrown ? 1 : 6 + stage.units[e.who].team; burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (e.weapon === "ice") { burst(e.x, 1.05, e.z, e.yaw + Math.PI, 14, 5, 5); ring(e.x, e.z, 10, 5, 0.4, () => 5); } if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
+      if (e.type === "burst" && e.weapon === "leap") { const t = 6 + side(e); bit(e.x, 0.8, e.z, 0, 0, 0, 0.3, 5.5, 2, 4); ring(e.x, e.z, 30, 16, 0.8, (i) => (i % 3 ? 1 : t)); ring(e.x, e.z, 18, 9, 0.9, () => 4); for (let i = 0; i < 6; i++) burst(e.x, 0.4, e.z, i * 1.05, 9, 11, i % 2 ? 1 : 4); puff(e.x, e.z, 14, 1); shake = Math.max(shake, me ? 0.65 : 0.4); return; }
+      if (e.type === "burst" && e.weapon === "meteor") { const t = 6 + side(e); bit(e.x, 1, e.z, 0, 0, 0, 0.28, 3.6, 2, 0); ring(e.x, e.z, 16, 9, 0.6, (i) => (i % 3 ? 0 : t)); for (let i = 0; i < 3; i++) burst(e.x, 0.5, e.z, i * 2.1, 7, 9, 0); puff(e.x, e.z, 4, 0.6); shake = Math.max(shake, me ? 0.3 : 0.2); return; }
+      if (e.type === "burst" && e.weapon === "storm") { const t = 6 + side(e); bit(e.x, 1.2, e.z, 0, 0, 0, 0.34, 5.6, 2, 0); bit(e.x, 0.8, e.z, 0, 0, 0, 0.5, 3.6, 2, t); ring(e.x, e.z, 26, 13, 0.75, (i) => (i % 3 ? 0 : t)); ring(e.x, e.z, 14, 6, 0.9, () => 0); for (let i = 0; i < 5; i++) burst(e.x, 0.6, e.z, i * 1.26, 9, 11, 0); puff(e.x, e.z, 9, 0.8); shake = Math.max(shake, me ? 0.5 : 0.3); return; }
+      if (e.type === "burst") { const hot = !!ARMS[e.weapon].blast, t = ARMS[e.weapon].thrown ? 1 : 6 + side(e); burst(e.x, 1.05, e.z, e.yaw + Math.PI, hot ? 26 : 9, hot ? 7 : 4, t); if (e.weapon === "ice") { burst(e.x, 1.05, e.z, e.yaw + Math.PI, 14, 5, 5); ring(e.x, e.z, 10, 5, 0.4, () => 5); } if (hot) { bit(e.x, 0.9, e.z, 0, 0, 0, 0.22, 2.9, 2, 0); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; bit(e.x, 0.35, e.z, Math.sin(a) * 9, 0.6, Math.cos(a) * 9, 0.34, 0.55, 3, i % 3 ? 0 : t); } if (me) shake = Math.max(shake, 0.12); } }
       if (e.type === "slain") puff(e.x, e.z, 5, 0.4);
       if (e.type === "level") { for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28; bit(e.x + Math.sin(a) * 0.7, 0.2, e.z + Math.cos(a) * 0.7, Math.sin(a) * 1.4, 6 + Math.random() * 5, Math.cos(a) * 1.4, 0.5 + Math.random() * 0.4, 0.08, 0, 4); } bit(e.x, 0.8, e.z, 0, 0, 0, 0.45, 2.4, 2, 4); rises.push({ who: e.who, x: e.x, z: e.z, age: 0 }); }
       if (e.type === "take") burst(e.x, 1.2, e.z, 0, 12, 3, 4);

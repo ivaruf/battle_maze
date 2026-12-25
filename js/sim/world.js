@@ -48,8 +48,8 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
   };
   w.units = [...w.knights];
   for (const c of map.camps) c.crew.forEach((kind, n) => {
-    const M = MOBS[kind], T = TIERS[c.tier], p = posts(map, c, n), yaw = rng() * TAU;
-    w.units.push(unit({ id: w.units.length, team: -1, kind, camp: c.id, tier: c.tier, max: M.hp * T.hp, hp: M.hp * T.hp, guard: KNIGHT.guard, alive: true, speed: M.speed, might: T.might, weapon: M.weapon, size: M.size, x: p.x, z: p.z, px: p.x, pz: p.z, yaw, home: { ...p, yaw }, foe: null, back: false, wait: 0, look: null }));
+    const M = MOBS[kind], T = TIERS[c.tier], p = M.fixed ? { x: c.x, z: c.z } : posts(map, c, n), yaw = rng() * TAU;
+    w.units.push(unit({ id: w.units.length, team: -1, kind, camp: c.id, tier: c.tier, max: M.hp * T.hp, hp: M.hp * T.hp, guard: KNIGHT.guard, alive: true, speed: M.speed, might: T.might * (M.might ?? 1), weapon: M.weapon, size: M.size, x: p.x, z: p.z, px: p.x, pz: p.z, yaw, home: { ...p, yaw: c.yaw ?? yaw }, foe: null, back: false, wait: 0, look: null }));
   });
   const camps = createCamps(w, seed);
   const say = (type, data) => w.events.push({ id: w.eventId++, tick: w.tick, type, ...data });
@@ -126,7 +126,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
       else if (A.step) { if (k.state !== "stagger" && k.state !== "flinch") { k.cool[k.art - 1] = A.cool; k.art = k.artT = k.buffer = 0; blink(k, i, A); } }
       else if (k.state === "none") { k.art = k.artT = k.buffer = 0; k.up = 0; k.safe = 0; k.wind = A.windup + (SKILLS[k.bot]?.tell ?? 0); k.using = name; set(k, "windup", k.wind); say("swing", { who: k.id, weapon: name, x: k.x, z: k.z, yaw: k.yaw }); }
     }
-    if (k.state === "none" && k.buffer > 0) { k.buffer = 0; k.up = 0; k.safe = 0; k.wind = W.windup + (SKILLS[k.bot]?.tell ?? 0); set(k, "windup", k.wind); say("swing", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw }); }
+    if (k.state === "none" && k.buffer > 0) { k.buffer = 0; k.up = 0; k.safe = 0; k.wind = W.windup + (SKILLS[k.bot]?.tell ?? MOBS[k.kind]?.tell ?? 0); set(k, "windup", k.wind); say("swing", { who: k.id, weapon: k.weapon, x: k.x, z: k.z, yaw: k.yaw }); }
     k.up = k.state === "none" && i.guard && k.guard > 0 ? k.up + 1 : 0;
     if (k.quiet > KNIGHT.guardWait && !k.up) k.guard = Math.min(KNIGHT.guard, k.guard + KNIGHT.guardBack * DT);
     if (k.quiet > KNIGHT.healWait) k.hp = Math.min(k.max, k.hp + KNIGHT.heal * DT);
@@ -212,7 +212,7 @@ export function createWorld(map, { seed = 1, roster, ticks = MATCH.ticks, delve 
         if (o.guard <= 0) { o.guard = 0; o.up = 0; set(o, "stagger", KNIGHT.stagger); say("break", at); } else say("block", { ...at, guard: Math.round(o.guard), shield: o.shield });
         continue;
       }
-      const heavy = o.kind === "captain" || o.firm > 0, hurt = damage * (o.firm > 0 ? 1 - ARTS.brace.soak : 1); // too big to be thrown about, and not stopped by a cut: step aside, or guard
+      const heavy = o.kind === "captain" || o.firm > 0 || !!MOBS[o.kind]?.fixed, hurt = damage * (o.firm > 0 ? 1 - ARTS.brace.soak : 1); // too big to be thrown about, and not stopped by a cut: step aside, or guard
       o.hp -= hurt; o.vx += ux * W.push * (heavy ? 0.3 : 1); o.vz += uz * W.push * (heavy ? 0.3 : 1); if (W.cold) o.cold = Math.max(o.cold, W.cold); if (o.kind && k.role && !o.back) o.foe = k.id;
       if (!heavy && o.state !== "stagger" && !(o.state === "active") && !(armOf(o).windup > 8 && armOf(o).reach && o.state === "windup" && o.t < 5)) { set(o, "flinch", KNIGHT.flinch); o.buffer = 0; } // a heavy blow already falling still falls
       say("hit", { ...at, damage: Math.round(hurt), hp: Math.max(0, Math.round(o.hp)) });
