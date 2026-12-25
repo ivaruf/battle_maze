@@ -92,8 +92,8 @@ export function createScene(canvas, map, level) {
       if (e.type === "spawn") puff(e.x, e.z, 6, 0.5);
     },
     fanfare(team) { for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, d = Math.random() * 11; bit(Math.sin(a) * d + cx * 0.6, 2 + Math.random() * 7, Math.cos(a) * d + cz * 0.6, (Math.random() - 0.5) * 3, 3 + Math.random() * 5, (Math.random() - 0.5) * 3, 1 + Math.random() * 1.2, 0.09, 0, team === null ? 4 : i % 3 ? 6 + team : 4); } },
-    /** where the pointer touches the ground */
-    ground(px, py) { const s = engine.getHardwareScalingLevel(), r = scene.createPickingRay(px / s, py / s, id, camera); const k = (1.0 - r.origin.y) / r.direction.y; v0.set(r.origin.x + r.direction.x * k, 0, r.origin.z + r.direction.z * k); return v0; },
+    /** where the pointer touches the ground. Css pixels go in as they are: Babylon divides by the scaling itself */
+    ground(px, py) { const r = scene.createPickingRay(px, py, id, camera), k = (1.0 - r.origin.y) / r.direction.y; v0.set(r.origin.x + r.direction.x * k, 0, r.origin.z + r.direction.z * k); return v0; },
     /** a place in the world as css pixels */
     project(x, y, z) { v0.set(x, y, z); const s = engine.getHardwareScalingLevel(); BABYLON.Vector3.ProjectToRef(v0, id, scene.getTransformMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()), out); out.x *= s; out.y *= s; return out; },
     mind: (i) => knights.mind[i],
