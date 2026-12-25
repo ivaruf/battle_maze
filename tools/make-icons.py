@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Battle Maze icons. python3 tools/make-icons.py  (Pillow only; this script and tools/art are the source, not the PNGs)
 
-THE MOTIF: the labyrinth of the opening, engraved in gold, with a sword laid over it, on the dark plate every button and
+THE MOTIF: the labyrinth of the opening, engraved in gold, with a sword and a staff crossed over it, on the dark plate every button and
 panel of the game is made of. The picture is art/logo.webp and the plate art/ui/panel.webp, both cut by tools/art. The
 maskable copy keeps the picture inside the safe zone and leaves the gold rim out, since a launcher cuts it as it likes.
 """

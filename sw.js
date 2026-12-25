@@ -2,6 +2,7 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
+// v0.13.1 A staff crosses the sword on the icon, and the two meet over the labyrinth in the opening.
 // v0.13.0 The map is a dial with your health and guard round it and the scores outside; a tap unfolds it. Bars at your feet as you lose them, finer red ground, and menus that fit beside a camera cutout.
 // v0.12.1 Calmer: no lines cut over the stone, and the turn-your-phone screen matches the rest.
 // v0.12.0 The world, the knights, the sides, the opening and the icon in the same engraved style as the menus.
@@ -18,7 +19,7 @@
 // v0.7.2  Online, devices no longer go out of step as the gates open.
 // v0.7.1  Raiders no longer hunt a knight who fell and came back far away.
 // v0.7.0  Two to eight teams, painted icons with a colour for each attack, more colour in the maze, and red ground you cannot miss.
-const VERSION = "v0.13.0";
+const VERSION = "v0.13.1";
 const MEDIA_VERSION = "m7";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
@@ -29,7 +30,7 @@ const ASSETS = [
   "./js/net/beat.js", "./js/net/codes.js", "./js/net/rendezvous.js", "./js/net/room.js", "./js/net/session.js", "./js/net/webrtc.js", "./js/net/wire.js",
   "./js/render/arena.js", "./js/render/chart.js", "./js/render/kit.js", "./js/render/knights.js", "./js/render/overlay.js", "./js/render/paint.js", "./js/render/scene.js", "./js/render/sight.js", "./js/render/spells.js",
   "./js/sim/bots.js", "./js/sim/map.js", "./js/sim/match.js", "./js/sim/maze.js", "./js/sim/mobs.js", "./js/sim/rng.js", "./js/sim/sight.js", "./js/sim/trig.js", "./js/sim/world.js", "./js/sim/yard.js",
-  "./art/ui/axe-bare.webp", "./art/ui/axe.webp", "./art/ui/blink.webp", "./art/ui/brace.webp", "./art/ui/cancel.webp", "./art/ui/charge.webp", "./art/ui/ember-bare.webp", "./art/ui/ember.webp", "./art/ui/fan.webp", "./art/ui/frost.webp", "./art/ui/gold.webp", "./art/ui/ice-bare.webp", "./art/ui/ice.webp", "./art/ui/leap.webp", "./art/logo.webp", "./art/ui/maze.webp", "./art/ui/mace-bare.webp", "./art/ui/mace.webp", "./art/ui/meteor.webp", "./art/ui/none.webp", "./art/ui/panel.webp", "./art/ui/plate.webp", "./art/ui/quake.webp", "./art/ui/shield-bare.webp", "./art/ui/shield.webp", "./art/ui/staff-bare.webp", "./art/ui/staff.webp", "./art/ui/storm.webp", "./art/ui/sword-bare.webp", "./art/ui/sword.webp", "./art/ui/whirl.webp",
+  "./art/ui/axe-bare.webp", "./art/ui/axe.webp", "./art/ui/blink.webp", "./art/ui/brace.webp", "./art/ui/cancel.webp", "./art/ui/charge.webp", "./art/ui/ember-bare.webp", "./art/ui/ember.webp", "./art/ui/fan.webp", "./art/ui/frost.webp", "./art/ui/gold.webp", "./art/ui/ice-bare.webp", "./art/ui/ice.webp", "./art/ui/leap.webp", "./art/logo.webp", "./art/ui/maze.webp", "./art/ui/mace-bare.webp", "./art/ui/mace.webp", "./art/ui/meteor.webp", "./art/ui/none.webp", "./art/ui/panel.webp", "./art/ui/plate.webp", "./art/ui/quake.webp", "./art/ui/shield-bare.webp", "./art/ui/shield.webp", "./art/ui/staff-bare.webp", "./art/ui/staff-long.webp", "./art/ui/staff.webp", "./art/ui/storm.webp", "./art/ui/sword-bare.webp", "./art/ui/sword-long.webp", "./art/ui/sword.webp", "./art/ui/whirl.webp",
   "./fonts/alegreya.woff2", "./fonts/alegreya-italic.woff2", "./fonts/cinzel.woff2",
   "./icons/favicon-32.png", "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png",
 ];

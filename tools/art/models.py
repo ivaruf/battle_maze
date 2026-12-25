@@ -76,8 +76,8 @@ def shield(M, face="teal", sign=True):
     parts += [ball(*at(s * 0.985, v, 0.10), 0.05, M["brass"]) for s in (-1, 1) for v in (0.06, 0.25, 0.44, 0.62)] + [ball(*at(u, 0.0, 0.10), 0.05, M["brass"]) for u in (-0.5, 0, 0.5)]
     if sign: parts += [tube("band", [at(0, j / 20, 0.05) for j in range(1, 20)], 0.05, M["brass"]), tube("bar", [at(i / 12 * 1.9 - 0.95, 0.34, 0.05) for i in range(13)], 0.05, M["brass"]), lathe("boss", [(0.36, 0), (0.34, 0.06), (0.22, 0.09), (0.20, 0.2), (0.1, 0.29), (0.01, 0.31)], M["steel"])]; b = parts[-1]; b.rotation_euler = (math.pi / 2, 0, 0); b.location = at(0, 0.34, 0.03)
     return parts
-def staff(M):
-    shaft = lathe("shaft", [(0.10, -3.2), (0.12, -1.6), (0.105, -0.55)], M["wood"], 20, fold=lambda a, z: 1 + 0.07 * math.sin(3 * a + z * 5)); parts = [shaft, lathe("cup", [(0.13, -0.78), (0.20, -0.72), (0.15, -0.6), (0.24, -0.44), (0.30, -0.38), (0.12, -0.34)], M["brass"], 28), lathe("band", [(0.14, -1.5), (0.17, -1.45), (0.17, -1.3), (0.14, -1.25)], M["brass"], 24)]
+def staff(M, long=3.2):
+    shaft = lathe("shaft", [(0.10, -long), (0.12, -1.6), (0.105, -0.55)], M["wood"], 20, fold=lambda a, z: 1 + 0.07 * math.sin(3 * a + z * 5)); parts = [shaft, lathe("cup", [(0.13, -0.78), (0.20, -0.72), (0.15, -0.6), (0.24, -0.44), (0.30, -0.38), (0.12, -0.34)], M["brass"], 28), lathe("band", [(0.14, -1.5), (0.17, -1.45), (0.17, -1.3), (0.14, -1.25)], M["brass"], 24)]
     for i in range(4): # claws of brass round the stone
         a = i * math.pi / 2 + 0.5; parts.append(tube("claw", [(math.sin(a + 0.3 * t) * r, math.cos(a + 0.3 * t) * r, z) for t, r, z in [(q / 12, 0.2 + 0.42 * math.sin(q / 12 * 2.55) ** 0.9, -0.45 + 1.35 * q / 12) for q in range(13)]], 0.075, M["brass"], taper=lambda t: 1.15 - t * 0.95))
     k = 7; R = lambda r, z, t=0: [(math.sin(i / k * math.tau + t) * r, math.cos(i / k * math.tau + t) * r, z) for i in range(k)]; parts.append(loft("stone", [R(0.02, -0.33), R(0.31, 0.1), R(0.33, 0.42, 0.1), R(0.015, 1.12, 0.1)], M["crystal"], bevel=0.012)); return parts
@@ -189,6 +189,7 @@ def scene(name, M):
     if name == "storm": group(rock(M, 0.98), (-0.42, 0, -0.48), (0.4, 0.2, 0), 1)
     if name == "meteor":
         for p, s, k in (((-0.55, -0.6, -0.72), 0.62, 1), ((0.85, 0, 0.35), 0.43, 2), ((-0.95, 0.4, 0.78), 0.33, 3)): group(rock(M, s, k), p, (k, 0.3, 0))
+    if name == "crossed": group([*staff(M, 2.75), lathe("foot", [(0.02, -2.95), (0.13, -2.84), (0.18, -2.66), (0.14, -2.52)], M["brass"], 24)], (-0.75, 0, 0.78), (0, r(-44), 0), 1.16) # the whole staff, leaning the other way: it goes under the sword on the emblem
     if name == "maze": maze(M)
     if name in ("ring", "coin"): group(ring(M, "brass"), (0, 0, 0), (r(90), 0, 0), 1.52)
     if name == "panel": board(M, 4, 4, "plank", 7)
@@ -212,4 +213,4 @@ def shoot(name):
     S.render.filepath = f"{OUT}/{name}.png"; bpy.ops.render.render(write_still=True)
     n = bpy.data.materials.new("normals"); n.use_nodes = True; T, K = n.node_tree.nodes, n.node_tree.links; T.clear(); geo, mul, em, o = T.new("ShaderNodeNewGeometry"), T.new("ShaderNodeVectorMath"), T.new("ShaderNodeEmission"), T.new("ShaderNodeOutputMaterial"); mul.operation = "MULTIPLY_ADD"; mul.inputs[1].default_value = mul.inputs[2].default_value = (0.5,) * 3; K.new(geo.outputs["Normal"], mul.inputs[0]); K.new(mul.outputs[0], em.inputs[0]); K.new(em.outputs[0], o.inputs[0])
     S.view_layers[0].material_override = n; S.cycles.samples = 16; S.cycles.use_denoising = False; S.view_settings.look = "None"; S.view_settings.view_transform = "Raw"; S.render.filepath = f"{OUT}/{name}-n.png"; bpy.ops.render.render(write_still=True)
-for name in ONLY or ["sword", "shield", "charge", "whirl", "leap", "staff", "blink", "frost", "storm", "meteor", "axe", "mace", "ember", "ice", "brace", "quake", "fan", "none", "cancel", "maze", "ring", "panel", "plate", "gold"]: shoot(name)
+for name in ONLY or ["sword", "shield", "charge", "whirl", "leap", "staff", "blink", "frost", "storm", "meteor", "axe", "mace", "ember", "ice", "brace", "quake", "fan", "none", "cancel", "crossed", "maze", "ring", "panel", "plate", "gold"]: shoot(name)

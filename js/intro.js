@@ -1,6 +1,6 @@
 /*
  * intro.js — the opening sting: a labyrinth engraved in gold (art/ui/maze.webp, made by tools/art) is uncovered from the outside in, and when the line reaches the
- * middle the heart lights up and the curtain opens onto the game. It loops: the line then drains into the middle and
+ * middle a staff and a sword cross over it, the heart lights up and the curtain opens onto the game. It loops: the line then drains into the middle and
  * starts again, so it can stay up for as long as an update takes.
  *
  * NOTHING HERE IS DRAWN PER FRAME. The game boots underneath and holds the main thread for long stretches, and the
@@ -19,7 +19,7 @@
 (function () {
   "use strict";
   try { if (matchMedia("(prefers-reduced-motion: reduce)").matches || !Element.prototype.animate) return; } catch (e) { return; }
-  var LAP = 4600, DRAWN = 1900, DRAIN = 2700, DRY = 4300, HOME = 2050, LONGEST = 6000, STUCK = 22000; // ms
+  var LAP = 4600, DRAWN = 1900, DRAIN = 2700, DRY = 4300, HOME = 2300, LONGEST = 6000, STUCK = 22000; // ms
   var P = [[-6, 7], [-6, -6], [6, -6], [6, 6], [-4, 6], [-4, -4], [4, -4], [4, 4], [-2, 4], [-2, -2], [2, -2], [2, 2], [0, 2], [0, 0]], L = [0], i;
   for (i = 1; i < P.length; i++) L[i] = L[i - 1] + Math.abs(P[i][0] - P[i - 1][0]) + Math.abs(P[i][1] - P[i - 1][1]);
   var all = L[P.length - 1], root = document.documentElement, up = null;
@@ -41,7 +41,7 @@
 
   function raise() {
     if (up) return;
-    var c = document.createElement("div"), art = new Image(), maze, bars = [], glows, front, heart, word, calm = 0, last = 0, born = performance.now(), leaving = false;
+    var c = document.createElement("div"), maze, bars = [], glows, front, heart, word, calm = 0, last = 0, born = performance.now(), leaving = false;
     c.id = "intro"; c.dataset.shut = "";
     c.style.cssText = "position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:none;--u:calc(100vmin/19);background:" +
       "radial-gradient(circle at 50% 50%,#2a313b,#161b21 45%,#07090c 85%)";
@@ -50,6 +50,12 @@
     front = el(maze, box(-2, -2, 4, 4) + "background:radial-gradient(closest-side,rgba(255,240,190,.9),rgba(255,190,80,0))");
     glows = [lap(front, P.map(function (p, n) { return { transform: "translate(" + p[0] * 25 + "%," + p[1] * 25 + "%)", opacity: 1, offset: drawn(L[n]) }; })
       .concat([{ transform: "translate(0%,0%)", opacity: 0, offset: DRAIN / LAP }, { transform: "translate(0%,0%)", opacity: 0, offset: 1 }]))];
+    // the two weapons, each along its own length: the staff first, the sword over it as the heart lights. Among the bars, since they too stand still when the curtain opens
+    [["staff", 1, 1380, 1720], ["sword", -1, 1560, 1900]].forEach(function (a) {
+      var far = "translate(" + a[1] * 75 + "%,75%)", past = "translate(" + a[1] * -2.5 + "%,-2.5%)";
+      bars.push(lap(el(maze, box(-7.4, -7.4, 14.8, 14.8) + "background:url(art/ui/" + a[0] + "-long.webp) center/contain no-repeat"), [{ transform: far, opacity: 0, offset: 0 }, { transform: far, opacity: 0, offset: a[2] / LAP, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: past, opacity: 1, offset: a[3] / LAP, easing: "ease-out" },
+        { transform: "none", opacity: 1, offset: (a[3] + 130) / LAP }, { transform: "none", opacity: 1, offset: DRAIN / LAP, easing: "ease-in" }, { transform: far, opacity: 0, offset: (DRAIN + 600) / LAP }, { transform: far, opacity: 0, offset: 1 }]));
+    });
     heart = el(maze, box(-9, -9, 18, 18) + "background:radial-gradient(closest-side,rgba(255,236,180,.85),rgba(255,190,80,.35) 35%,rgba(255,190,80,0))");
     glows.push(lap(heart, [{ transform: "scale(.2)", opacity: 0, offset: 0 }, { transform: "scale(.2)", opacity: 0, offset: (DRAWN - 120) / LAP }, { transform: "scale(.8)", opacity: 1, offset: (DRAWN + 200) / LAP }, { transform: "scale(1)", opacity: 0, offset: (DRAIN + 300) / LAP }, { transform: "scale(1)", opacity: 0, offset: 1 }]));
     word = el(c, "left:0;right:0;bottom:max(3vmin,env(safe-area-inset-bottom));text-align:center;color:#f7e9c8;font-weight:700;font-size:18px;text-shadow:0 2px 3px #07090c"); word.setAttribute("role", "status");
@@ -70,9 +76,9 @@
       if (!("shut" in c.dataset)) { if (calm > 6) open(); }
       else if (at > HOME && at < DRAIN && window.battleMaze && document.readyState === "complete") { bars.forEach(function (b) { b.pause(); }); calm = 0; delete c.dataset.shut; }
     }
-    // the line waits for its picture, but not for long
+    // the line waits for its pictures, but not for long
     function go() { if (!glows) return; bars.concat(glows).forEach(function (b) { b.play(); }); glows = null; }
-    bars.concat(glows).forEach(function (b) { b.pause(); }); art.src = "art/ui/maze.webp"; art.decode().then(go, go); setTimeout(go, 900);
+    bars.concat(glows).forEach(function (b) { b.pause(); }); Promise.all(["maze", "staff-long", "sword-long"].map(function (n) { var art = new Image(); art.src = "art/ui/" + n + ".webp"; return art.decode(); })).then(go, go); setTimeout(go, 900);
     up = c; document.body.appendChild(c); window.addEventListener("pointerdown", press, true); window.addEventListener("keydown", press, true);
     setTimeout(gone, STUCK); requestAnimationFrame(watch);
   }

@@ -150,12 +150,13 @@ def surfaces():
         s = screen(s, (np.exp(-((d - 33 * k) / 1.0) ** 2)[..., None] * lite) * 0.7); save(name if STYLES == ["game"] else f"plate-{name}", s, a1, size)
 
 def labyrinth():
-    """ the band of gold alone on its own shadow, for the opening; and with a sword laid over it, for the icon """
+    """ the band of gold alone on its own shadow, for the opening; a staff and a sword, each alone on its shadow, to cross over it; and the three together, for the icon """
     def hand(name, size, hue):
-        c, a = load(name); n, _ = load(name + "-n"); f = lambda q: cv2.resize(q, (size, size), interpolation=cv2.INTER_AREA if size < q.shape[0] else cv2.INTER_CUBIC); c, a, n = f(c), np.clip(f(a), 0, 1), f(n); return np.clip(engrave(c, a, a * 0, n, hue) * 1.6 + 0.05, 0, 1), a
+        c, a = load(name); n, _ = load(name + "-n"); f = lambda q: cv2.resize(q, (size, size), interpolation=cv2.INTER_AREA if size < q.shape[0] else cv2.INTER_CUBIC); c, a, n = np.clip(f(c), 0, 1), np.clip(f(a), 0, 1), f(n); return np.clip(engrave(c, a, a * 0, n, hue) * 1.6 + 0.05, 0, 1), a
     def laid(bg, ba, c, a, s, k): sh = np.clip(blur(cv2.warpAffine(a, np.float32([[1, 0, s * 0.7], [0, 1, s]]), a.shape[::-1]), s * 0.55) * k, 0, 1); al = 1 - (1 - ba) * (1 - sh); return over(bg * (1 - sh)[..., None], c, a), np.maximum(al, a)
     none = np.zeros((1024, 1024), np.float32); c, a = hand("maze", 1024, (0.9, 0.6, 0.2)); m, ma = laid(np.zeros((1024, 1024, 3), np.float32), none, c, a, 11, 0.85); save("maze", m, ma, 1024)
-    s, sa = hand("sword", 1024, HUE["sword"]); m, ma = laid(m, ma, s, sa, 20, 1.2); global OUT; OUT = os.path.dirname(OUT.rstrip("/")); save("logo", m, ma, 512)
+    for n, hue in (("staff", HUE["staff"]), ("sword", HUE["sword"])): s, sa = hand("crossed" if n == "staff" else n, 1024, hue); save(f"{n}-long", *laid(np.zeros_like(m), none, s, sa, 20, 1.2), 768); m, ma = laid(m, ma, s, sa, 20, 1.2)
+    global OUT; OUT = os.path.dirname(OUT.rstrip("/")); save("logo", m, ma, 512)
 
 def main(name):
     if name == "maze": return labyrinth()
