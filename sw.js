@@ -2,6 +2,7 @@
  * sw.js — offline play and updates the player accepts (hub CLAUDE.md §3; neonfox/sw.js explains each step).
  * Bump VERSION with every deploy. MEDIA_VERSION only when something in audio/ or vendor/ changes.
  */
+// v0.12.2 On phones with a camera cutout the menus fit again: nothing on top of the language buttons.
 // v0.12.1 Calmer: no lines cut over the stone, and the turn-your-phone screen matches the rest.
 // v0.12.0 The world, the knights, the sides, the opening and the icon in the same engraved style as the menus.
 // v0.11.0 Buttons, menus and signs are engravings now, in dark metal and gold, with letters of the game's own.
@@ -17,7 +18,7 @@
 // v0.7.2  Online, devices no longer go out of step as the gates open.
 // v0.7.1  Raiders no longer hunt a knight who fell and came back far away.
 // v0.7.0  Two to eight teams, painted icons with a colour for each attack, more colour in the maze, and red ground you cannot miss.
-const VERSION = "v0.12.1";
+const VERSION = "v0.12.2";
 const MEDIA_VERSION = "m7";
 const CACHE = `battle_maze-${VERSION}`;
 const MEDIA = `battle_maze-media-${MEDIA_VERSION}`;
